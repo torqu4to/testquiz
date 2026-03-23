@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"/>
+<title>GRID360 — YOUR PROTOCOL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@300;400;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --ink:#050508;
+  --c1:#0C0E17;
+  --c2:#111421;
+  --c3:#171B2C;
+  --c4:#1E2338;
+  --wire:rgba(255,255,255,0.055);
+  --wire2:rgba(255,255,255,0.10);
+  --wire3:rgba(255,255,255,0.18);
+  --hi:#07FE89;
+  --hi2:rgba(7,254,137,0.10);
+  --hi3:rgba(7,254,137,0.05);
+  --hi4:rgba(7,254,137,0.03);
+  --hi-glow:rgba(7,254,137,0.3);
+  --red:#FF3B3B;
+  --amber:#FFA500;
+  --dim:rgba(255,255,255,0.22);
+  --mid:rgba(255,255,255,0.50);
+  --txt:rgba(255,255,255,0.88);
+  --mono:'Space Mono',monospace;
+  --cond:'Barlow Condensed',sans-serif;
+  --ease:cubic-bezier(0.22,1,0.36,1);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;background:var(--ink);overflow:hidden}
+body{
+  height:100%;font-family:var(--mono);
+  color:var(--txt);background:var(--ink);
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+}
+
+/* scanlines */
+body::before{
+  content:'';position:fixed;inset:0;z-index:9999;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.028) 2px,rgba(0,0,0,0.028) 4px);
+}
+/* vignette */
+body::after{
+  content:'';position:fixed;inset:0;z-index:9998;pointer-events:none;
+  background:radial-gradient(ellipse 100% 100% at 50% 50%,transparent 40%,rgba(0,0,0,0.6) 100%);
+}
+
+#root{
+  position:relative;z-index:10;
+  height:100dvh;max-width:430px;margin:0 auto;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+
+/* grid bg */
+#root::before{
+  content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(var(--wire) 1px,transparent 1px),
+    linear-gradient(90deg,var(--wire) 1px,transparent 1px);
+  background-size:40px 40px;
+  mask-image:radial-gradient(ellipse 80% 100% at 50% 0%,rgba(0,0,0,0.4) 0%,transparent 60%);
+}
+
+/* corner TL */
+#root::after{
+  content:'';position:absolute;top:0;left:0;width:52px;height:52px;
+  z-index:2;pointer-events:none;
+  border-top:1px solid var(--hi);border-left:1px solid var(--hi);opacity:0.3;
+}
+.corner-br{position:absolute;bottom:0;right:0;width:52px;height:52px;z-index:2;pointer-events:none;border-bottom:1px solid var(--hi);border-right:1px solid var(--hi);opacity:0.3;}
+.corner-tr{position:absolute;top:0;right:0;width:52px;height:52px;z-index:2;pointer-events:none;border-top:1px solid var(--wire2);border-right:1px solid var(--wire2);opacity:0.6;}
+.corner-bl{position:absolute;bottom:0;left:0;width:52px;height:52px;z-index:2;pointer-events:none;border-bottom:1px solid var(--wire2);border-left:1px solid var(--wire2);opacity:0.6;}
+
+/* ambient light leak */
+.leak{position:absolute;pointer-events:none;z-index:1;border-radius:50%;filter:blur(70px);}
+.leak-a{width:280px;height:180px;background:rgba(7,254,137,.03);top:-60px;right:-50px;}
+.leak-b{width:200px;height:280px;background:rgba(60,60,220,.02);bottom:80px;left:-60px;}
+
+/* ══ STATUS BAR ════════════════════════ */
+.sb{
+  flex-shrink:0;position:relative;z-index:20;
+  padding:max(env(safe-area-inset-top,0px),14px) 20px 0;
+}
+.sb-inner{
+  display:flex;align-items:center;justify-content:space-between;
+  padding-bottom:10px;border-bottom:1px solid var(--wire);
+}
+.sb-logo{font-family:var(--cond);font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);}
+.sb-logo b{color:var(--hi);}
+.sb-tag{
+  font-size:8px;letter-spacing:.14em;text-transform:uppercase;
+  background:var(--hi2);border:1px solid rgba(7,254,137,0.25);
+  padding:3px 8px;color:var(--hi);
+}
+.sb-live{display:flex;align-items:center;gap:5px;font-size:9px;letter-spacing:.1em;color:var(--dim);}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--hi);box-shadow:0 0 6px var(--hi);animation:blink 1.6s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.12}}
+
+/* ══ SCROLL ═══════════════════════════ */
+.scroll{
+  flex:1;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  position:relative;z-index:10;
+  padding:0 20px;
+}
+.scroll::-webkit-scrollbar{display:none;}
+
+/* ══ HERO SECTION ═════════════════════ */
+.hero{
+  padding:20px 0 16px;
+  animation:heroIn .7s var(--ease) both;
+}
+@keyframes heroIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+.hero-eyebrow{
+  display:flex;align-items:center;gap:8px;margin-bottom:12px;
+}
+.hero-eyebrow-line{flex:1;height:1px;background:var(--wire);}
+.hero-eyebrow-dot{width:5px;height:5px;background:var(--hi);box-shadow:0 0 8px var(--hi);animation:blink 1.4s ease-in-out infinite;}
+.hero-eyebrow-tag{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);white-space:nowrap;padding:0 4px;}
+
+/* plan title — the BIG moment */
+.plan-title{
+  font-family:var(--cond);
+  font-weight:900;line-height:.88;
+  text-transform:uppercase;
+  letter-spacing:-.01em;
+  margin-bottom:12px;
+}
+.plan-title .pre{
+  display:block;font-size:11px;font-weight:700;
+  letter-spacing:.28em;color:var(--dim);margin-bottom:6px;
+}
+.plan-title .name{
+  display:block;font-size:clamp(68px,16vw,86px);
+  color:var(--hi);
+  text-shadow:0 0 40px rgba(7,254,137,0.35),0 0 80px rgba(7,254,137,0.12);
+  animation:nameReveal .9s var(--ease) .2s both;
+}
+@keyframes nameReveal{
+  from{opacity:0;transform:translateX(-12px) skewX(-3deg);letter-spacing:.1em}
+  to{opacity:1;transform:translateX(0) skewX(0);letter-spacing:-.01em}
+}
+.plan-title .post{
+  display:block;font-size:clamp(28px,7vw,38px);
+  color:rgba(255,255,255,0.35);letter-spacing:.06em;
+  margin-top:-4px;
+}
+
+/* desc */
+.plan-desc{
+  font-size:11px;color:var(--dim);line-height:1.65;
+  letter-spacing:.025em;
+  border-left:2px solid rgba(7,254,137,0.35);
+  padding-left:12px;
+  margin-bottom:20px;
+}
+.plan-desc strong{color:var(--mid);font-weight:400;}
+
+/* ══ DATA GRID ════════════════════════ */
+.data-grid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:1px;background:var(--c3);
+  border:1px solid var(--wire);
+  margin-bottom:1px;
+  overflow:hidden;
+}
+.dg-cell{
+  background:var(--c1);padding:14px 14px 12px;
+  position:relative;overflow:hidden;
+  animation:cellIn .5s var(--ease) both;
+}
+.dg-cell:nth-child(1){animation-delay:.1s}
+.dg-cell:nth-child(2){animation-delay:.17s}
+.dg-cell:nth-child(3){animation-delay:.24s}
+.dg-cell:nth-child(4){animation-delay:.31s}
+@keyframes cellIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+/* cell top accent */
+.dg-cell::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:transparent;transition:background .3s;
+}
+.dg-cell.hi-cell::before{background:var(--hi);}
+
+.dg-icon{font-size:14px;margin-bottom:8px;}
+.dg-label{font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:5px;}
+.dg-val{
+  font-family:var(--cond);font-size:30px;font-weight:900;
+  line-height:1;color:var(--hi);letter-spacing:-.015em;
+}
+.dg-unit{font-size:9px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;margin-top:2px;}
+
+/* MATCH SCORE cell — special treatment */
+.match-cell{
+  background:var(--hi4);
+  border-top:1px solid rgba(7,254,137,.2);
+}
+.match-bar{
+  height:2px;background:var(--c4);margin-top:6px;overflow:hidden;
+}
+.match-bar-fill{
+  height:100%;background:var(--hi);
+  box-shadow:0 0 6px var(--hi-glow);
+  width:0%;transition:width 1.2s var(--ease) .5s;
+}
+
+/* ══ SECTION DIVIDER ══════════════════ */
+.sec-div{
+  display:flex;align-items:center;gap:8px;
+  padding:14px 0 10px;
+}
+.sec-div-line{flex:1;height:1px;background:var(--wire);}
+.sec-div-tag{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--hi);white-space:nowrap;padding:0 2px;}
+
+/* ══ FEATURE BLOCK ════════════════════ */
+.feat-block{
+  border:1px solid var(--wire);overflow:hidden;margin-bottom:1px;
+}
+.feat-item{
+  display:flex;align-items:flex-start;gap:0;
+  border-bottom:1px solid var(--wire);
+  position:relative;overflow:hidden;
+  animation:featIn .4s var(--ease) both;
+}
+.feat-item:last-child{border-bottom:none;}
+.feat-item:nth-child(1){animation-delay:.15s}
+.feat-item:nth-child(2){animation-delay:.22s}
+.feat-item:nth-child(3){animation-delay:.29s}
+.feat-item:nth-child(4){animation-delay:.36s}
+.feat-item:nth-child(5){animation-delay:.43s}
+@keyframes featIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+
+.feat-num{
+  width:36px;padding:13px 0;text-align:center;
+  border-right:1px solid var(--wire);
+  font-size:9px;font-weight:700;letter-spacing:.06em;
+  color:var(--hi);flex-shrink:0;
+}
+.feat-body{flex:1;padding:12px 12px;}
+.feat-title{
+  font-family:var(--cond);font-size:13px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.04em;
+  color:var(--mid);margin-bottom:2px;
+}
+.feat-desc{font-size:10px;color:var(--dim);letter-spacing:.02em;line-height:1.5;}
+.feat-tag{
+  padding:0 12px;align-self:center;flex-shrink:0;
+}
+.feat-tag span{
+  font-size:8px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--hi);background:var(--hi2);border:1px solid rgba(7,254,137,.2);
+  padding:3px 7px;white-space:nowrap;display:block;
+}
+
+/* ══ TESTIMONIAL ══════════════════════ */
+.testi-block{
+  border:1px solid var(--wire);background:var(--c1);
+  padding:16px 16px 14px;margin-bottom:1px;
+  animation:fadeIn .5s var(--ease) .4s both;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.testi-stars{
+  display:flex;gap:3px;margin-bottom:10px;
+}
+.star{font-size:10px;color:var(--hi);}
+.testi-quote{
+  font-size:11px;color:var(--mid);line-height:1.65;
+  letter-spacing:.02em;margin-bottom:10px;
+  font-style:italic;
+}
+.testi-author{
+  display:flex;align-items:center;gap:8px;
+}
+.testi-avatar{
+  width:28px;height:28px;background:var(--c4);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--cond);font-size:11px;font-weight:800;
+  color:var(--hi);letter-spacing:.04em;flex-shrink:0;
+}
+.testi-info{font-size:9px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;}
+.testi-info b{color:var(--mid);font-weight:400;display:block;}
+
+/* ══ URGENCY ══════════════════════════ */
+.urg{
+  border:1px solid rgba(255,59,59,.2);
+  background:rgba(255,59,59,.04);
+  padding:11px 14px;
+  display:flex;align-items:center;gap:10px;
+  margin-bottom:1px;
+  animation:fadeIn .5s var(--ease) .5s both;
+}
+.urg-dot{
+  width:6px;height:6px;flex-shrink:0;background:var(--red);
+  box-shadow:0 0 6px var(--red);
+  animation:blink 1.1s ease-in-out infinite;
+}
+.urg-txt{font-size:10px;color:rgba(255,140,140,.85);line-height:1.5;letter-spacing:.02em;}
+.urg-txt b{color:var(--red);}
+
+/* ══ CTA ZONE ═════════════════════════ */
+.cta-zone{padding-bottom:8px;}
+
+/* price block */
+.price-block{
+  border:1px solid var(--wire);background:var(--c1);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px;
+  margin-bottom:8px;
+  animation:fadeIn .5s var(--ease) .55s both;
+}
+.price-left{}
+.price-was{font-size:9px;letter-spacing:.08em;color:var(--dim);text-decoration:line-through;margin-bottom:3px;}
+.price-now{
+  font-family:var(--cond);font-size:32px;font-weight:900;
+  color:var(--hi);letter-spacing:-.01em;line-height:1;
+}
+.price-period{font-size:10px;color:var(--dim);letter-spacing:.06em;margin-top:2px;}
+.price-badge{
+  background:var(--hi);color:var(--ink);
+  font-family:var(--cond);font-size:11px;font-weight:900;
+  letter-spacing:.08em;text-transform:uppercase;
+  padding:6px 12px;
+}
+
+/* main CTA */
+.btn-cta{
+  width:100%;padding:18px 20px;
+  background:var(--hi);border:none;cursor:pointer;
+  font-family:var(--cond);font-size:16px;font-weight:900;
+  letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:transform .12s,box-shadow .2s;
+  animation:ctaPop .6s var(--ease) .6s both;
+}
+@keyframes ctaPop{
+  from{opacity:0;transform:scale(.95)}
+  to{opacity:1;transform:scale(1)}
+}
+.btn-cta::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(105deg,rgba(255,255,255,.18) 0%,transparent 50%);
+}
+/* pulse ring */
+.btn-cta::after{
+  content:'';position:absolute;inset:-2px;
+  border:1px solid rgba(7,254,137,.4);
+  animation:ctaRing 2s ease-in-out infinite;
+}
+@keyframes ctaRing{
+  0%,100%{opacity:.4;transform:scale(1)}
+  50%{opacity:0;transform:scale(1.02)}
+}
+.btn-cta:hover{transform:translateY(-2px);box-shadow:0 8px 40px rgba(7,254,137,.25);}
+.btn-cta:active{transform:scale(.978);}
+.btn-cta-icon{
+  width:18px;height:18px;border:1.5px solid var(--ink);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.btn-cta-icon svg{display:block;}
+
+/* secondary */
+.btn-secondary{
+  width:100%;padding:13px 20px;margin-top:6px;
+  background:none;border:1px solid var(--wire);cursor:pointer;
+  font-family:var(--mono);font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);transition:border-color .15s,color .15s;
+}
+.btn-secondary:hover{border-color:var(--wire2);color:var(--mid);}
+
+/* trust row */
+.trust-row{
+  display:flex;align-items:center;justify-content:center;gap:0;
+  margin-top:10px;
+  animation:fadeIn .5s var(--ease) .7s both;
+}
+.trust-item{
+  display:flex;align-items:center;gap:5px;
+  padding:0 10px;
+  border-right:1px solid var(--wire);
+}
+.trust-item:last-child{border-right:none;}
+.trust-dot{width:3px;height:3px;background:rgba(7,254,137,.5);flex-shrink:0;}
+.trust-txt{font-size:8px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);}
+
+/* ══ FOOTER SB ════════════════════════ */
+.footer-sb{
+  flex-shrink:0;position:relative;z-index:20;
+  padding:8px 20px max(env(safe-area-inset-bottom,14px),14px);
+  border-top:1px solid var(--wire);
+}
+.footer-row{display:flex;align-items:center;justify-content:space-between;}
+.footer-id{font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);opacity:.45;}
+.footer-secure{display:flex;align-items:center;gap:5px;}
+.footer-secure svg{opacity:.3;}
+.footer-secure-txt{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);opacity:.45;}
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="corner-br"></div>
+  <div class="corner-tr"></div>
+  <div class="corner-bl"></div>
+  <div class="leak leak-a"></div>
+  <div class="leak leak-b"></div>
+
+  <!-- STATUS BAR -->
+  <div class="sb">
+    <div class="sb-inner">
+      <span class="sb-logo"><b>GRID</b>360</span>
+      <span class="sb-tag">ASSESSMENT COMPLETE</span>
+      <span class="sb-live"><span class="live-dot"></span>READY</span>
+    </div>
+  </div>
+
+  <!-- SCROLL BODY -->
+  <div class="scroll" id="scroll">
+
+    <!-- HERO -->
+    <div class="hero">
+      <div class="hero-eyebrow">
+        <div class="hero-eyebrow-line"></div>
+        <div class="hero-eyebrow-dot"></div>
+        <span class="hero-eyebrow-tag">Protocol locked in</span>
+        <div class="hero-eyebrow-dot"></div>
+        <div class="hero-eyebrow-line"></div>
+      </div>
+
+      <div class="plan-title">
+        <span class="pre">Your protocol</span>
+        <span class="name" id="planName">SHRED</span>
+        <span class="post">PROTOCOL</span>
+      </div>
+
+      <p class="plan-desc" id="planDesc">
+        Science-backed fat-loss protocol combining metabolic resistance training with a precision caloric deficit.
+        Target achieved in <strong>10 weeks</strong>.
+      </p>
+    </div>
+
+    <!-- DATA GRID -->
+    <div class="data-grid">
+      <div class="dg-cell hi-cell">
+        <div class="dg-icon">🔥</div>
+        <div class="dg-label">Daily calories</div>
+        <div class="dg-val" id="dcal">1,840</div>
+        <div class="dg-unit">kcal / day</div>
+      </div>
+      <div class="dg-cell hi-cell">
+        <div class="dg-icon">💪</div>
+        <div class="dg-label">Weekly sessions</div>
+        <div class="dg-val" id="dsess">4</div>
+        <div class="dg-unit">workouts / wk</div>
+      </div>
+      <div class="dg-cell">
+        <div class="dg-icon">📆</div>
+        <div class="dg-label">Timeline</div>
+        <div class="dg-val" id="dtime">10</div>
+        <div class="dg-unit">weeks to goal</div>
+      </div>
+      <div class="dg-cell match-cell">
+        <div class="dg-icon">🎯</div>
+        <div class="dg-label">Match score</div>
+        <div class="dg-val">98<span style="font-size:14px;color:var(--dim)">%</span></div>
+        <div class="match-bar"><div class="match-bar-fill" id="matchBar"></div></div>
+      </div>
+    </div>
+
+    <!-- FEATURES -->
+    <div class="sec-div">
+      <div class="sec-div-line"></div>
+      <span class="sec-div-tag">What's included</span>
+      <div class="sec-div-line"></div>
+    </div>
+
+    <div class="feat-block">
+      <div class="feat-item">
+        <div class="feat-num">01</div>
+        <div class="feat-body">
+          <div class="feat-title">AI-Personalized Workouts</div>
+          <div class="feat-desc">Recalibrated weekly from your performance data and recovery metrics</div>
+        </div>
+        <div class="feat-tag"><span>WEEKLY</span></div>
+      </div>
+      <div class="feat-item">
+        <div class="feat-num">02</div>
+        <div class="feat-body">
+          <div class="feat-title">Custom Macro Targets</div>
+          <div class="feat-desc">Daily meal guidance calibrated to your exact metabolic rate</div>
+        </div>
+        <div class="feat-tag"><span>DAILY</span></div>
+      </div>
+      <div class="feat-item">
+        <div class="feat-num">03</div>
+        <div class="feat-body">
+          <div class="feat-title">Smart Recovery Windows</div>
+          <div class="feat-desc">Prevents burnout and maximizes neuromuscular adaptation</div>
+        </div>
+        <div class="feat-tag"><span>AUTO</span></div>
+      </div>
+      <div class="feat-item">
+        <div class="feat-num">04</div>
+        <div class="feat-body">
+          <div class="feat-title">Progress Dashboard</div>
+          <div class="feat-desc">Real-time visualization of every measurable milestone</div>
+        </div>
+        <div class="feat-tag"><span>LIVE</span></div>
+      </div>
+      <div class="feat-item">
+        <div class="feat-num">05</div>
+        <div class="feat-body">
+          <div class="feat-title">500+ Coached Exercises</div>
+          <div class="feat-desc">HD video library with biomechanical technique breakdowns</div>
+        </div>
+        <div class="feat-tag"><span>HD</span></div>
+      </div>
+    </div>
+
+    <!-- TESTIMONIAL -->
+    <div class="sec-div">
+      <div class="sec-div-line"></div>
+      <span class="sec-div-tag">Verified result</span>
+      <div class="sec-div-line"></div>
+    </div>
+
+    <div class="testi-block">
+      <div class="testi-stars">
+        <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+        <span class="star">★</span><span class="star">★</span>
+      </div>
+      <p class="testi-quote">"I was skeptical at first. Eight weeks in, I'd dropped 9kg and hit a deadlift PR. The protocol adapts to you — it's not a generic plan."</p>
+      <div class="testi-author">
+        <div class="testi-avatar">MR</div>
+        <div class="testi-info">
+          <b>Marcus R.</b>
+          — Lost 9kg · 8 weeks
+        </div>
+      </div>
+    </div>
+
+    <!-- URGENCY -->
+    <div class="urg">
+      <div class="urg-dot"></div>
+      <p class="urg-txt"><b>127 athletes</b> activated their protocol today. Your slot expires in <b id="countdown">14:58</b>.</p>
+    </div>
+
+    <!-- CTA ZONE -->
+    <div class="cta-zone">
+      <div class="price-block">
+        <div class="price-left">
+          <div class="price-was">$97 / month</div>
+          <div class="price-now">$19<span style="font-size:16px;color:var(--dim)">.90</span></div>
+          <div class="price-period">per month · cancel anytime</div>
+        </div>
+        <div class="price-badge">80% OFF</div>
+      </div>
+
+      <button class="btn-cta" id="ctaBtn" onclick="handleCta()">
+        Activate my protocol
+        <div class="btn-cta-icon">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+            <path d="M2 5h6M5 2l3 3-3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+          </svg>
+        </div>
+      </button>
+
+      <button class="btn-secondary" onclick="handleSec()">
+        View full plan details →
+      </button>
+
+      <div class="trust-row">
+        <div class="trust-item"><div class="trust-dot"></div><span class="trust-txt">Secure checkout</span></div>
+        <div class="trust-item"><div class="trust-dot"></div><span class="trust-txt">Cancel anytime</span></div>
+        <div class="trust-item"><div class="trust-dot"></div><span class="trust-txt">7-day free trial</span></div>
+      </div>
+    </div>
+
+  </div><!-- /scroll -->
+
+  <!-- FOOTER -->
+  <div class="footer-sb">
+    <div class="footer-row">
+      <span class="footer-id">PROTOCOL #<span id="sessId">--------</span></span>
+      <div class="footer-secure">
+        <svg width="10" height="11" viewBox="0 0 10 11" fill="none">
+          <path d="M5 1L1 3v3c0 2 1.5 3.5 4 4.5C7.5 9.5 9 8 9 6V3L5 1z" fill="rgba(7,254,137,0.5)"/>
+        </svg>
+        <span class="footer-secure-txt">256-bit SSL encrypted</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /root -->
+
+<script>
+/* ── SESSION ID ────────────────────── */
+document.getElementById('sessId').textContent=
+  Math.random().toString(36).slice(2,10).toUpperCase();
+
+/* ── MATCH BAR ANIMATE ───────────────── */
+setTimeout(()=>{
+  document.getElementById('matchBar').style.width='98%';
+},300);
+
+/* ── COUNTDOWN TIMER ─────────────────── */
+let totalSecs=14*60+58;
+function updateCountdown(){
+  const m=Math.floor(totalSecs/60);
+  const s=totalSecs%60;
+  document.getElementById('countdown').textContent=
+    m+':'+String(s).padStart(2,'0');
+  if(totalSecs>0)totalSecs--;
+}
+updateCountdown();
+setInterval(updateCountdown,1000);
+
+/* ── AUDIO ───────────────────────────── */
+const AC=new(window.AudioContext||window.webkitAudioContext)();
+const resume=()=>AC.state==='suspended'&&AC.resume();
+document.addEventListener('touchstart',resume,{once:true,passive:true});
+document.addEventListener('click',resume,{once:true});
+function tone(f,t,d,v=.04){
+  try{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.connect(g);g.connect(AC.destination);
+    o.type=t;o.frequency.value=f;
+    const n=AC.currentTime;
+    g.gain.setValueAtTime(0,n);
+    g.gain.linearRampToValueAtTime(v,n+.006);
+    g.gain.exponentialRampToValueAtTime(.0001,n+d);
+    o.start();o.stop(n+d);
+  }catch(e){}
+}
+
+/* ── ENTRY SOUNDS ────────────────────── */
+setTimeout(()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,'sine',.25,.05),i*80)),400);
+
+/* ── READ PARAMS FROM URL / sessionStorage ── */
+function loadPlan(){
+  // Try sessionStorage first (passed from quiz)
+  let goal=sessionStorage.getItem('grid_goal')||'lose';
+  let cal=parseInt(sessionStorage.getItem('grid_cal'))||1840;
+  let sess=parseInt(sessionStorage.getItem('grid_sess'))||4;
+  let weeks=parseInt(sessionStorage.getItem('grid_weeks'))||10;
+
+  const plans={
+    lose: {name:'SHRED',desc:'Fat-loss protocol — metabolic resistance training with a precision caloric deficit. Target achieved in <strong>'+weeks+' weeks</strong>.'},
+    build:{name:'MASS',desc:'Hypertrophy protocol — progressive overload with precision nutrition timing. Projected growth in <strong>'+weeks+' weeks</strong>.'},
+    perf: {name:'ATHLETE',desc:'Performance protocol — periodized training with advanced carb cycling. Peak condition in <strong>'+weeks+' weeks</strong>.'},
+    health:{name:'VITALITY',desc:'Wellness protocol — functional strength and anti-inflammatory nutrition. Sustained improvement in <strong>'+weeks+' weeks</strong>.'},
+  };
+  const p=plans[goal]||plans.lose;
+  document.getElementById('planName').textContent=p.name;
+  document.getElementById('planDesc').innerHTML=p.desc;
+  document.getElementById('dcal').textContent=cal.toLocaleString();
+  document.getElementById('dsess').textContent=sess;
+  document.getElementById('dtime').textContent=weeks;
+}
+loadPlan();
+
+/* ── CTA HANDLERS ────────────────────── */
+function handleCta(){
+  tone(784,'sine',.1,.04);
+  setTimeout(()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,'sine',.28,.055),i*80)),50);
+  const b=document.getElementById('ctaBtn');
+  b.textContent='Initializing protocol…';
+  b.style.background='rgba(7,254,137,0.8)';
+  setTimeout(()=>window.location.href='https://grid360app.com',1400);
+}
+function handleSec(){
+  tone(660,'square',.06,.025);
+  document.getElementById('scroll').scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"/>
+<title>GRID360 — SELECT PROTOCOL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --ink:#050508;
+  --c1:#0C0E17;
+  --c2:#111421;
+  --c3:#171B2C;
+  --c4:#1E2338;
+  --wire:rgba(255,255,255,0.055);
+  --wire2:rgba(255,255,255,0.10);
+  --hi:#07FE89;
+  --hi2:rgba(7,254,137,0.10);
+  --hi3:rgba(7,254,137,0.055);
+  --hi4:rgba(7,254,137,0.025);
+  --red:#FF3B3B;
+  --dim:rgba(255,255,255,0.22);
+  --mid:rgba(255,255,255,0.50);
+  --txt:rgba(255,255,255,0.88);
+  --mono:'Space Mono',monospace;
+  --cond:'Barlow Condensed',sans-serif;
+  --ease:cubic-bezier(0.22,1,0.36,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;background:var(--ink);overflow:hidden}
+body{height:100%;font-family:var(--mono);color:var(--txt);background:var(--ink);-webkit-font-smoothing:antialiased;overflow:hidden}
+
+body::before{content:'';position:fixed;inset:0;z-index:9999;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.028) 2px,rgba(0,0,0,0.028) 4px);}
+body::after{content:'';position:fixed;inset:0;z-index:9998;pointer-events:none;background:radial-gradient(ellipse 100% 100% at 50% 50%,transparent 40%,rgba(0,0,0,0.65) 100%);}
+
+#root{position:relative;z-index:10;height:100dvh;max-width:430px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;}
+#root::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(var(--wire) 1px,transparent 1px),linear-gradient(90deg,var(--wire) 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse 80% 80% at 50% 30%,rgba(0,0,0,0.4) 0%,transparent 70%);}
+#root::after{content:'';position:absolute;top:0;left:0;width:52px;height:52px;z-index:2;pointer-events:none;border-top:1px solid var(--hi);border-left:1px solid var(--hi);opacity:0.3;}
+.c-br{position:absolute;bottom:0;right:0;width:52px;height:52px;z-index:2;pointer-events:none;border-bottom:1px solid var(--hi);border-right:1px solid var(--hi);opacity:0.3;}
+.c-tr{position:absolute;top:0;right:0;width:52px;height:52px;z-index:2;pointer-events:none;border-top:1px solid var(--wire2);border-right:1px solid var(--wire2);opacity:0.5;}
+.c-bl{position:absolute;bottom:0;left:0;width:52px;height:52px;z-index:2;pointer-events:none;border-bottom:1px solid var(--wire2);border-left:1px solid var(--wire2);opacity:0.5;}
+.leak{position:absolute;pointer-events:none;z-index:1;border-radius:50%;filter:blur(70px);}
+.lk-a{width:300px;height:200px;background:rgba(7,254,137,.03);top:-40px;right:-60px;}
+.lk-b{width:180px;height:260px;background:rgba(50,50,200,.02);bottom:60px;left:-50px;}
+
+/* ── STATUSBAR ───────────────────────────── */
+.sb{flex-shrink:0;position:relative;z-index:20;padding:max(env(safe-area-inset-top,0px),14px) 20px 0;}
+.sb-inner{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--wire);}
+.sb-logo{font-family:var(--cond);font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);}
+.sb-logo b{color:var(--hi);}
+.sb-tag{font-size:8px;letter-spacing:.14em;text-transform:uppercase;background:var(--hi2);border:1px solid rgba(7,254,137,0.25);padding:3px 8px;color:var(--hi);}
+.sb-live{display:flex;align-items:center;gap:5px;font-size:9px;letter-spacing:.1em;color:var(--dim);}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--hi);box-shadow:0 0 6px var(--hi);animation:blink 1.6s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.12}}
+
+/* ── SCROLL ──────────────────────────────── */
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;position:relative;z-index:10;padding:0 20px;}
+.scroll::-webkit-scrollbar{display:none;}
+
+/* ── INTRO ───────────────────────────────── */
+.intro{padding:18px 0 14px;animation:fadeUp .6s var(--ease) both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.intro-eye{display:flex;align-items:center;gap:8px;margin-bottom:11px;}
+.eye-line{flex:1;height:1px;background:var(--wire);}
+.eye-dot{width:5px;height:5px;background:var(--hi);box-shadow:0 0 8px var(--hi);animation:blink 1.4s ease-in-out infinite;}
+.eye-tag{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);padding:0 4px;white-space:nowrap;}
+.intro-title{font-family:var(--cond);font-size:clamp(32px,9vw,44px);font-weight:900;text-transform:uppercase;letter-spacing:-.01em;line-height:.95;color:#fff;margin-bottom:7px;}
+.intro-title em{color:var(--hi);font-style:normal;}
+.intro-sub{font-size:10px;color:var(--dim);letter-spacing:.04em;line-height:1.6;}
+
+/* ── BILLING TOGGLE ──────────────────────── */
+.billing-toggle{display:flex;align-items:center;justify-content:center;gap:0;border:1px solid var(--wire);overflow:hidden;margin:14px 0;animation:fadeUp .5s var(--ease) .08s both;}
+.bt-btn{flex:1;padding:10px 0;background:none;border:none;cursor:pointer;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);transition:all .18s;position:relative;}
+.bt-btn.on{background:var(--hi2);color:var(--hi);}
+.bt-btn.on:first-child{border-right:1px solid rgba(7,254,137,.2);}
+.bt-btn.on:last-child{border-left:1px solid rgba(7,254,137,.2);}
+.bt-save{position:absolute;top:-1px;right:-1px;background:var(--hi);color:var(--ink);font-size:7px;font-weight:900;letter-spacing:.08em;padding:2px 6px;text-transform:uppercase;pointer-events:none;}
+
+/* ── PLAN CARDS ──────────────────────────── */
+.plans{display:flex;flex-direction:column;gap:7px;margin-bottom:6px;}
+
+.plan{
+  position:relative;overflow:hidden;
+  background:var(--c1);border:1px solid var(--wire);
+  cursor:pointer;transition:border-color .18s,background .18s,transform .13s;
+  user-select:none;animation:cardIn .5s var(--ease) both;
+}
+.plan:nth-child(1){animation-delay:.10s}
+.plan:nth-child(2){animation-delay:.18s}
+.plan:nth-child(3){animation-delay:.26s}
+@keyframes cardIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:translateX(0)}}
+
+.plan::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--hi);transform:scaleY(0);transform-origin:bottom;transition:transform .3s var(--ease);}
+.plan.sel::before{transform:scaleY(1);}
+.plan.sel{border-color:rgba(7,254,137,.38);background:var(--hi3);}
+.plan:not(.sel):hover{border-color:var(--wire2);background:var(--c2);}
+.plan:active{transform:scale(.992);}
+.plan.sel::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--hi2),transparent);animation:scanFlash .4s ease-out forwards;pointer-events:none;}
+@keyframes scanFlash{from{opacity:1;transform:translateX(-100%)}to{opacity:0;transform:translateX(100%)}}
+
+/* recommended ribbon */
+.ribbon{position:absolute;top:0;right:0;background:var(--hi);color:var(--ink);font-family:var(--cond);font-size:9px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;z-index:3;}
+.ribbon::before{content:'';position:absolute;left:-6px;top:0;bottom:0;border-right:6px solid var(--hi);border-top:100px solid transparent;}
+
+/* card sections */
+.plan-top{display:flex;align-items:flex-start;justify-content:space-between;padding:15px 16px 0;}
+.plan-tier{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:3px;}
+.plan-name{font-family:var(--cond);font-size:26px;font-weight:900;text-transform:uppercase;letter-spacing:.02em;color:#fff;line-height:1;transition:color .18s;}
+.plan.sel .plan-name{color:var(--hi);}
+
+.price-col{text-align:right;}
+.p-was{font-size:10px;color:var(--dim);text-decoration:line-through;letter-spacing:.03em;}
+.p-main{display:flex;align-items:baseline;justify-content:flex-end;gap:1px;}
+.p-int{font-family:var(--cond);font-size:34px;font-weight:900;line-height:1;color:#fff;letter-spacing:-.02em;transition:color .18s;}
+.plan.sel .p-int{color:var(--hi);}
+.p-dec{font-family:var(--cond);font-size:16px;font-weight:700;color:var(--dim);align-self:flex-end;padding-bottom:2px;}
+.p-mo{font-size:9px;color:var(--dim);letter-spacing:.06em;margin-top:1px;}
+.p-ann{font-size:9px;color:rgba(7,254,137,.45);letter-spacing:.03em;margin-top:1px;min-height:13px;}
+
+.plan-div{height:1px;background:var(--wire);margin:12px 16px;transition:background .18s;}
+.plan.sel .plan-div{background:rgba(7,254,137,.15);}
+
+.plan-feats{padding:0 16px 12px;display:flex;flex-direction:column;gap:6px;}
+.pf{display:flex;align-items:center;gap:9px;}
+.pf-dot{width:3px;height:3px;flex-shrink:0;background:var(--dim);transition:background .18s;}
+.plan.sel .pf-dot{background:var(--hi);}
+.pf-txt{font-size:10px;color:var(--dim);letter-spacing:.02em;line-height:1.3;flex:1;transition:color .18s;}
+.plan.sel .pf-txt{color:var(--mid);}
+.pf-badge{font-size:8px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap;transition:color .18s;}
+.plan.sel .pf-badge{color:rgba(7,254,137,.55);}
+
+/* stats row */
+.plan-stats{display:flex;border-top:1px solid var(--wire);transition:border-color .18s;}
+.plan.sel .plan-stats{border-top-color:rgba(7,254,137,.15);}
+.ps{flex:1;padding:9px 0;text-align:center;border-right:1px solid var(--wire);transition:border-color .18s;}
+.ps:last-child{border-right:none;}
+.plan.sel .ps{border-right-color:rgba(7,254,137,.1);}
+.ps-val{font-family:var(--cond);font-size:19px;font-weight:900;color:var(--mid);line-height:1;transition:color .18s;}
+.plan.sel .ps-val{color:var(--hi);}
+.ps-lbl{font-size:7px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-top:2px;}
+
+/* ── COMPARE TOGGLE ──────────────────────── */
+.cmp-toggle{display:flex;align-items:center;gap:8px;padding:11px 0;animation:fadeUp .5s var(--ease) .3s both;}
+.cmp-line{flex:1;height:1px;background:var(--wire);}
+.cmp-btn{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);white-space:nowrap;padding:0 4px;transition:color .18s;background:none;border:none;cursor:pointer;font-family:var(--mono);}
+.cmp-btn:hover{color:var(--mid);}
+.cmp-arrow{font-size:9px;transition:transform .3s;display:inline-block;margin-left:4px;}
+.cmp-arrow.open{transform:rotate(180deg);}
+
+.cmp-grid{overflow:hidden;max-height:0;transition:max-height .45s var(--ease),opacity .3s;opacity:0;margin-bottom:0;}
+.cmp-grid.open{max-height:520px;opacity:1;margin-bottom:7px;}
+.cmp-tbl{width:100%;border-collapse:collapse;}
+.cmp-tbl thead th{padding:7px 6px 5px;font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700;font-family:var(--mono);border-bottom:1px solid var(--wire);text-align:center;}
+.cmp-tbl thead th:first-child{text-align:left;width:38%;}
+.cmp-tbl thead th.hcol{color:var(--hi);}
+.cmp-tbl tbody td{padding:8px 6px;font-size:10px;color:var(--dim);letter-spacing:.02em;border-bottom:1px solid var(--wire);text-align:center;vertical-align:middle;}
+.cmp-tbl tbody td:first-child{text-align:left;color:var(--mid);}
+.cmp-tbl tbody tr:last-child td{border-bottom:none;}
+.cmp-tbl tbody tr.hrow td{background:var(--hi4);}
+.ck{color:var(--hi);font-size:13px;}
+.dx{color:var(--dim);font-size:11px;opacity:.35;}
+.cv{font-family:var(--cond);font-size:13px;font-weight:700;color:var(--mid);}
+.hrow .cv{color:var(--hi);}
+
+/* ── GUARANTEE ───────────────────────────── */
+.guarantee{display:flex;align-items:center;gap:12px;border:1px solid var(--wire);background:var(--c1);padding:13px;margin-bottom:7px;animation:fadeUp .5s var(--ease) .32s both;}
+.guar-icon{width:42px;height:42px;flex-shrink:0;border:1px solid rgba(7,254,137,.25);display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--hi3);}
+.guar-title{font-family:var(--cond);font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#fff;margin-bottom:2px;}
+.guar-txt{font-size:10px;color:var(--dim);letter-spacing:.02em;line-height:1.5;}
+
+/* ── TESTIMONIALS ────────────────────────── */
+.testis{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-bottom:7px;animation:fadeUp .5s var(--ease) .36s both;}
+.testis::-webkit-scrollbar{display:none;}
+.tc{flex-shrink:0;width:196px;border:1px solid var(--wire);background:var(--c1);padding:12px;}
+.tc-stars{display:flex;gap:2px;margin-bottom:6px;}
+.tc-star{font-size:9px;color:var(--hi);}
+.tc-q{font-size:10px;color:var(--dim);line-height:1.55;letter-spacing:.02em;margin-bottom:7px;font-style:italic;}
+.tc-who{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:rgba(7,254,137,.45);}
+.tc-res{font-size:8px;color:var(--dim);letter-spacing:.04em;margin-top:1px;}
+
+/* ── URGENCY ─────────────────────────────── */
+.urg{display:flex;align-items:center;gap:10px;border:1px solid rgba(255,59,59,.2);background:rgba(255,59,59,.04);padding:10px 12px;margin-bottom:6px;animation:fadeUp .5s var(--ease) .4s both;}
+.urg-dot{width:6px;height:6px;flex-shrink:0;background:var(--red);box-shadow:0 0 6px var(--red);animation:blink 1.1s ease-in-out infinite;}
+.urg-txt{font-size:10px;color:rgba(255,140,140,.85);letter-spacing:.02em;line-height:1.45;}
+.urg-txt b{color:var(--red);}
+
+/* ── FOOTER CTA ──────────────────────────── */
+.foot{flex-shrink:0;position:relative;z-index:20;padding:10px 20px max(env(safe-area-inset-bottom,14px),14px);}
+.foot::before{content:'';position:absolute;bottom:100%;left:0;right:0;height:50px;background:linear-gradient(to top,var(--ink) 50%,transparent);pointer-events:none;}
+
+.sel-readout{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--wire);background:var(--c2);padding:10px 14px;margin-bottom:7px;}
+.sr-lbl{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:2px;}
+.sr-name{font-family:var(--cond);font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#fff;}
+.sr-price{font-family:var(--cond);font-size:22px;font-weight:900;color:var(--hi);line-height:1;}
+.sr-period{font-size:8px;color:var(--dim);letter-spacing:.05em;text-align:right;margin-top:1px;}
+
+.btn-act{
+  width:100%;padding:17px 20px;background:var(--hi);border:none;cursor:pointer;
+  font-family:var(--cond);font-size:15px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:transform .12s,box-shadow .2s;
+}
+.btn-act::before{content:'';position:absolute;inset:0;background:linear-gradient(105deg,rgba(255,255,255,.18) 0%,transparent 50%);}
+.btn-act::after{content:'';position:absolute;inset:-2px;border:1px solid rgba(7,254,137,.4);animation:ctaRing 2.2s ease-in-out infinite;}
+@keyframes ctaRing{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:0;transform:scale(1.015)}}
+.btn-act:hover{transform:translateY(-2px);box-shadow:0 8px 40px rgba(7,254,137,.22);}
+.btn-act:active{transform:scale(.978);}
+.btn-act-ico{width:18px;height:18px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+
+.trust-row{display:flex;align-items:center;justify-content:center;margin-top:8px;}
+.trust-i{display:flex;align-items:center;gap:4px;padding:0 9px;border-right:1px solid var(--wire);}
+.trust-i:last-child{border-right:none;}
+.trust-d{width:3px;height:3px;background:rgba(7,254,137,.4);}
+.trust-t{font-size:8px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);}
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="c-br"></div><div class="c-tr"></div><div class="c-bl"></div>
+  <div class="leak lk-a"></div><div class="leak lk-b"></div>
+
+  <!-- STATUS BAR -->
+  <div class="sb">
+    <div class="sb-inner">
+      <span class="sb-logo"><b>GRID</b>360</span>
+      <span class="sb-tag">SELECT PROTOCOL</span>
+      <span class="sb-live"><span class="live-dot"></span>SECURE</span>
+    </div>
+  </div>
+
+  <!-- SCROLL -->
+  <div class="scroll">
+
+    <!-- INTRO -->
+    <div class="intro">
+      <div class="intro-eye">
+        <div class="eye-line"></div><div class="eye-dot"></div>
+        <span class="eye-tag">Final step</span>
+        <div class="eye-dot"></div><div class="eye-line"></div>
+      </div>
+      <h1 class="intro-title">Choose your<br/><em>deployment</em><br/>tier</h1>
+      <p class="intro-sub">All plans include your personalized protocol. Switch or cancel anytime.</p>
+    </div>
+
+    <!-- BILLING TOGGLE -->
+    <div class="billing-toggle">
+      <button class="bt-btn on" id="btM" onclick="setBilling('monthly')">Monthly</button>
+      <button class="bt-btn" id="btA" onclick="setBilling('annual')">Annual<span class="bt-save">−60%</span></button>
+    </div>
+
+    <!-- PLANS -->
+    <div class="plans">
+
+      <!-- STARTER -->
+      <div class="plan" id="p-starter" onclick="selPlan('starter')">
+        <div class="plan-top">
+          <div>
+            <div class="plan-tier">Tier 01</div>
+            <div class="plan-name">Starter</div>
+          </div>
+          <div class="price-col">
+            <div class="p-was" id="sw">$49/mo</div>
+            <div class="p-main"><span class="p-int" id="si">$19</span><span class="p-dec">.90</span></div>
+            <div class="p-mo">per month</div>
+            <div class="p-ann" id="sa"></div>
+          </div>
+        </div>
+        <div class="plan-div"></div>
+        <div class="plan-feats">
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Personalized workout plan</span><span class="pf-badge">WEEKLY</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Macro &amp; calorie targets</span><span class="pf-badge">DAILY</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">100 exercise video library</span><span class="pf-badge">HD</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Basic progress tracking</span><span class="pf-badge">APP</span></div>
+        </div>
+        <div class="plan-stats">
+          <div class="ps"><div class="ps-val">4</div><div class="ps-lbl">Sessions/wk</div></div>
+          <div class="ps"><div class="ps-val">1</div><div class="ps-lbl">Device</div></div>
+          <div class="ps"><div class="ps-val">—</div><div class="ps-lbl">Coach</div></div>
+        </div>
+      </div>
+
+      <!-- PRO — RECOMMENDED -->
+      <div class="plan sel" id="p-pro" onclick="selPlan('pro')">
+        <div class="ribbon">Recommended</div>
+        <div class="plan-top">
+          <div>
+            <div class="plan-tier">Tier 02</div>
+            <div class="plan-name">Pro</div>
+          </div>
+          <div class="price-col">
+            <div class="p-was" id="pw">$97/mo</div>
+            <div class="p-main"><span class="p-int" id="pi">$39</span><span class="p-dec">.90</span></div>
+            <div class="p-mo">per month</div>
+            <div class="p-ann" id="pa"></div>
+          </div>
+        </div>
+        <div class="plan-div"></div>
+        <div class="plan-feats">
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Everything in Starter</span><span class="pf-badge">INCL.</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">AI plan recalibration</span><span class="pf-badge">WEEKLY</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">500+ exercise library</span><span class="pf-badge">HD</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Full nutrition &amp; meal planner</span><span class="pf-badge">DAILY</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Priority support</span><span class="pf-badge">24H</span></div>
+        </div>
+        <div class="plan-stats">
+          <div class="ps"><div class="ps-val">6</div><div class="ps-lbl">Sessions/wk</div></div>
+          <div class="ps"><div class="ps-val">3</div><div class="ps-lbl">Devices</div></div>
+          <div class="ps"><div class="ps-val">AI</div><div class="ps-lbl">Coach</div></div>
+        </div>
+      </div>
+
+      <!-- ELITE -->
+      <div class="plan" id="p-elite" onclick="selPlan('elite')">
+        <div class="plan-top">
+          <div>
+            <div class="plan-tier">Tier 03</div>
+            <div class="plan-name">Elite</div>
+          </div>
+          <div class="price-col">
+            <div class="p-was" id="ew">$197/mo</div>
+            <div class="p-main"><span class="p-int" id="ei">$79</span><span class="p-dec">.90</span></div>
+            <div class="p-mo">per month</div>
+            <div class="p-ann" id="ea"></div>
+          </div>
+        </div>
+        <div class="plan-div"></div>
+        <div class="plan-feats">
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Everything in Pro</span><span class="pf-badge">INCL.</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Human coach check-ins</span><span class="pf-badge">WEEKLY</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Blood biomarker analysis</span><span class="pf-badge">MONTHLY</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Unlimited devices</span><span class="pf-badge">∞</span></div>
+          <div class="pf"><div class="pf-dot"></div><span class="pf-txt">Dedicated success manager</span><span class="pf-badge">DIRECT</span></div>
+        </div>
+        <div class="plan-stats">
+          <div class="ps"><div class="ps-val">∞</div><div class="ps-lbl">Sessions/wk</div></div>
+          <div class="ps"><div class="ps-val">∞</div><div class="ps-lbl">Devices</div></div>
+          <div class="ps"><div class="ps-val">HUM</div><div class="ps-lbl">Coach</div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- COMPARE TOGGLE -->
+    <div class="cmp-toggle" onclick="toggleCmp()">
+      <div class="cmp-line"></div>
+      <button class="cmp-btn">Compare all features <span class="cmp-arrow" id="cmpArrow">↓</span></button>
+      <div class="cmp-line"></div>
+    </div>
+
+    <!-- COMPARE GRID -->
+    <div class="cmp-grid" id="cmpGrid">
+      <table class="cmp-tbl">
+        <thead>
+          <tr>
+            <th>Feature</th><th>Starter</th><th class="hcol">Pro</th><th>Elite</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Workout plan</td><td><span class="ck">✓</span></td><td class="hrow"><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr>
+          <tr><td>Macro targets</td><td><span class="ck">✓</span></td><td class="hrow"><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr>
+          <tr><td>AI recalibration</td><td><span class="dx">—</span></td><td class="hrow"><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr>
+          <tr><td>Meal planner</td><td><span class="dx">—</span></td><td class="hrow"><span class="ck">✓</span></td><td><span class="ck">✓</span></td></tr>
+          <tr><td>Exercise library</td><td><span class="cv">100</span></td><td class="hrow"><span class="cv">500+</span></td><td><span class="cv">500+</span></td></tr>
+          <tr><td>Human coach</td><td><span class="dx">—</span></td><td class="hrow"><span class="dx">—</span></td><td><span class="ck">✓</span></td></tr>
+          <tr><td>Biomarker analysis</td><td><span class="dx">—</span></td><td class="hrow"><span class="dx">—</span></td><td><span class="ck">✓</span></td></tr>
+          <tr><td>Devices</td><td><span class="cv">1</span></td><td class="hrow"><span class="cv">3</span></td><td><span class="cv">∞</span></td></tr>
+          <tr><td>Support</td><td><span class="cv" style="font-size:9px">Email</span></td><td class="hrow"><span class="cv" style="font-size:9px">24h</span></td><td><span class="cv" style="font-size:9px">Direct</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- GUARANTEE -->
+    <div class="guarantee">
+      <div class="guar-icon">🛡️</div>
+      <div>
+        <div class="guar-title">30-Day Money-Back</div>
+        <div class="guar-txt">Zero risk. No measurable results in 30 days? Full refund, no questions asked.</div>
+      </div>
+    </div>
+
+    <!-- TESTIMONIALS -->
+    <div class="testis">
+      <div class="tc">
+        <div class="tc-stars"><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span></div>
+        <p class="tc-q">"Down 11kg in 10 weeks. The AI recalibration hit different when I plateaued."</p>
+        <div class="tc-who">Marcus R.</div><div class="tc-res">−11 kg · 10 wks</div>
+      </div>
+      <div class="tc">
+        <div class="tc-stars"><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span></div>
+        <p class="tc-q">"+6kg lean mass. The meal planner removed all guesswork from my bulk."</p>
+        <div class="tc-who">Daniela S.</div><div class="tc-res">+6 kg lean · 14 wks</div>
+      </div>
+      <div class="tc">
+        <div class="tc-stars"><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span><span class="tc-star">★</span></div>
+        <p class="tc-q">"Elite coach calls alone are worth triple the price. Squat up 40kg."</p>
+        <div class="tc-who">Pedro A.</div><div class="tc-res">+40 kg squat · 8 wks</div>
+      </div>
+    </div>
+
+    <!-- URGENCY -->
+    <div class="urg">
+      <div class="urg-dot"></div>
+      <p class="urg-txt">Offer expires in <b id="cdown">14:58</b> — prices revert to standard after this session.</p>
+    </div>
+
+    <div style="height:10px"></div>
+  </div><!-- /scroll -->
+
+  <!-- FOOTER CTA -->
+  <div class="foot">
+    <div class="sel-readout">
+      <div>
+        <div class="sr-lbl">Selected plan</div>
+        <div class="sr-name" id="srName">Pro</div>
+      </div>
+      <div>
+        <div class="sr-price" id="srPrice">$39.90</div>
+        <div class="sr-period" id="srPeriod">/ month</div>
+      </div>
+    </div>
+    <button class="btn-act" id="btnAct" onclick="activate()">
+      Activate protocol
+      <div class="btn-act-ico">
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+          <path d="M2 5h6M5 2l3 3-3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+        </svg>
+      </div>
+    </button>
+    <div class="trust-row">
+      <div class="trust-i"><div class="trust-d"></div><span class="trust-t">7-day free trial</span></div>
+      <div class="trust-i"><div class="trust-d"></div><span class="trust-t">Cancel anytime</span></div>
+      <div class="trust-i"><div class="trust-d"></div><span class="trust-t">SSL secure</span></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ── AUDIO ──────────────────────────────── */
+const AC=new(window.AudioContext||window.webkitAudioContext)();
+const res=()=>AC.state==='suspended'&&AC.resume();
+document.addEventListener('touchstart',res,{once:true,passive:true});
+document.addEventListener('click',res,{once:true});
+function tone(f,t,d,v=.04){
+  try{const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);o.type=t;o.frequency.value=f;const n=AC.currentTime;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.006);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.start();o.stop(n+d);}catch(e){}
+}
+
+/* ── STATE ──────────────────────────────── */
+let billing='monthly', selected='pro';
+
+const DATA={
+  starter:{
+    name:'Starter',
+    monthly:{int:'$19',ann:'',was:'$49/mo',full:'$19.90'},
+    annual: {int:'$7', ann:'$94.80 billed annually',was:'$49/mo',full:'$7.90'},
+  },
+  pro:{
+    name:'Pro',
+    monthly:{int:'$39',ann:'',was:'$97/mo',full:'$39.90'},
+    annual: {int:'$15',ann:'$190.80 billed annually',was:'$97/mo',full:'$15.90'},
+  },
+  elite:{
+    name:'Elite',
+    monthly:{int:'$79',ann:'',was:'$197/mo',full:'$79.90'},
+    annual: {int:'$31',ann:'$382.80 billed annually',was:'$197/mo',full:'$31.90'},
+  },
+};
+
+/* ── BILLING ──────────────────────────── */
+function setBilling(b){
+  tone(660,'square',.06,.025);
+  billing=b;
+  document.getElementById('btM').classList.toggle('on',b==='monthly');
+  document.getElementById('btA').classList.toggle('on',b==='annual');
+  // update all prices
+  const map={starter:['sw','si','sa'],pro:['pw','pi','pa'],elite:['ew','ei','ea']};
+  Object.entries(map).forEach(([plan,[wId,iId,aId]])=>{
+    const d=DATA[plan][b];
+    document.getElementById(wId).textContent=d.was;
+    document.getElementById(iId).textContent=d.int;
+    document.getElementById(aId).textContent=d.ann;
+  });
+  updateReadout();
+}
+
+/* ── SELECT PLAN ──────────────────────── */
+function selPlan(id){
+  tone(1047,'sine',.15,.04);setTimeout(()=>tone(1319,'sine',.12,.035),60);
+  ['starter','pro','elite'].forEach(p=>{
+    document.getElementById('p-'+p).classList.toggle('sel',p===id);
+  });
+  selected=id;
+  updateReadout();
+}
+
+function updateReadout(){
+  const d=DATA[selected][billing];
+  document.getElementById('srName').textContent=DATA[selected].name;
+  document.getElementById('srPrice').textContent=d.full;
+  document.getElementById('srPeriod').textContent=billing==='annual'?'/ mo · billed annually':'/ month';
+}
+
+/* ── COMPARE ──────────────────────────── */
+let cmpOpen=false;
+function toggleCmp(){
+  tone(440,'sine',.1,.022);
+  cmpOpen=!cmpOpen;
+  document.getElementById('cmpGrid').classList.toggle('open',cmpOpen);
+  document.getElementById('cmpArrow').classList.toggle('open',cmpOpen);
+}
+
+/* ── COUNTDOWN ──────────────────────── */
+let secs=14*60+58;
+setInterval(()=>{
+  const m=Math.floor(secs/60),s=secs%60;
+  document.getElementById('cdown').textContent=m+':'+String(s).padStart(2,'0');
+  if(secs>0)secs--;
+},1000);
+
+/* ── ACTIVATE ─────────────────────────── */
+function activate(){
+  [523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,'sine',.28,.055),i*80));
+  const b=document.getElementById('btnAct');
+  b.textContent='Initializing…';b.style.background='rgba(7,254,137,.8)';
+  sessionStorage.setItem('grid_plan',selected);
+  sessionStorage.setItem('grid_billing',billing);
+  setTimeout(()=>window.location.href='https://grid360app.com/checkout',1400);
+}
+
+/* ── INIT ─────────────────────────────── */
+updateReadout();
+setTimeout(()=>tone(523,'sine',.2,.04),300);
+setTimeout(()=>tone(659,'sine',.18,.04),420);
+</script>
+</body>
+</html>
