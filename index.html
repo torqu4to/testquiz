@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"/>
+<title>GRID360 — ATHLETE ASSESSMENT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Barlow+Condensed:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+/* ═══════════════════════════════════════════
+   CORE TOKENS
+═══════════════════════════════════════════ */
+:root{
+  --ink:#050508;
+  --c0:#07080D;
+  --c1:#0C0E17;
+  --c2:#111421;
+  --c3:#171B2C;
+  --c4:#1E2338;
+  --wire:rgba(255,255,255,0.055);
+  --wire2:rgba(255,255,255,0.10);
+  --wire3:rgba(255,255,255,0.18);
+  --hi:#C8FF00;          /* acid lime — the ONE signature color */
+  --hi2:rgba(200,255,0,0.12);
+  --hi3:rgba(200,255,0,0.06);
+  --hi4:rgba(200,255,0,0.03);
+  --red:#FF3B3B;
+  --dim:rgba(255,255,255,0.22);
+  --mid:rgba(255,255,255,0.50);
+  --txt:rgba(255,255,255,0.88);
+  --mono:'Space Mono',monospace;
+  --cond:'Barlow Condensed',sans-serif;
+  --ease:cubic-bezier(0.22,1,0.36,1);
+  --fast:cubic-bezier(0.4,0,0.2,1);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+
+html{height:100%;background:var(--ink);overflow:hidden}
+body{
+  height:100%;
+  font-family:var(--mono);
+  color:var(--txt);
+  background:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+  cursor:default;
+}
+
+/* ═══════════════════════════════════════════
+   SCANLINE OVERLAY
+═══════════════════════════════════════════ */
+body::before{
+  content:'';
+  position:fixed;inset:0;z-index:9999;pointer-events:none;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+}
+
+/* vignette */
+body::after{
+  content:'';
+  position:fixed;inset:0;z-index:9998;pointer-events:none;
+  background:radial-gradient(ellipse 100% 100% at 50% 50%,transparent 50%,rgba(0,0,0,0.55) 100%);
+}
+
+/* ═══════════════════════════════════════════
+   GRID CANVAS
+═══════════════════════════════════════════ */
+#app{
+  position:relative;z-index:10;
+  height:100dvh;max-width:430px;margin:0 auto;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+/* orthogonal grid background */
+#app::before{
+  content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(var(--wire) 1px,transparent 1px),
+    linear-gradient(90deg,var(--wire) 1px,transparent 1px);
+  background-size:40px 40px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 40%,rgba(0,0,0,0.4) 0%,transparent 70%);
+}
+
+/* corner bracket decoration */
+#app::after{
+  content:'';position:absolute;
+  top:0;left:0;width:60px;height:60px;z-index:2;pointer-events:none;
+  border-top:1px solid var(--hi);
+  border-left:1px solid var(--hi);
+  opacity:0.4;
+}
+
+/* ═══════════════════════════════════════════
+   STATUS BAR
+═══════════════════════════════════════════ */
+.statusbar{
+  flex-shrink:0;position:relative;z-index:20;
+  padding:max(env(safe-area-inset-top,0px),14px) 20px 0;
+}
+.sb-inner{
+  display:flex;align-items:center;justify-content:space-between;
+  padding-bottom:10px;
+  border-bottom:1px solid var(--wire);
+}
+.sb-logo{
+  font-family:var(--cond);
+  font-size:11px;font-weight:700;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--dim);
+}
+.sb-logo b{color:var(--hi);font-weight:700;}
+.sb-id{
+  font-size:9px;letter-spacing:.12em;color:var(--dim);
+  text-transform:uppercase;
+}
+.sb-live{
+  display:flex;align-items:center;gap:5px;
+  font-size:9px;letter-spacing:.1em;color:var(--dim);
+}
+.sb-dot{
+  width:5px;height:5px;border-radius:50%;background:var(--hi);
+  animation:blink 2s ease-in-out infinite;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+
+/* ═══════════════════════════════════════════
+   PROGRESS SYSTEM
+═══════════════════════════════════════════ */
+.progress-system{
+  flex-shrink:0;position:relative;z-index:20;
+  padding:12px 20px;
+}
+.ps-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.ps-label{font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);}
+.ps-pct{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--hi);}
+
+/* segmented bar */
+.seg-bar{display:flex;gap:3px;}
+.seg{
+  flex:1;height:2px;background:var(--c3);
+  position:relative;overflow:hidden;
+  transition:background .3s;
+}
+.seg::after{
+  content:'';position:absolute;inset:0;
+  background:var(--hi);
+  transform:scaleX(0);transform-origin:left;
+  transition:transform .5s var(--ease);
+}
+.seg.done::after{transform:scaleX(1);}
+.seg.active::after{transform:scaleX(1);opacity:.5;}
+
+.ps-steps{
+  display:flex;justify-content:space-between;margin-top:5px;
+}
+.ps-step{
+  font-size:8px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);transition:color .3s;
+}
+.ps-step.done{color:rgba(200,255,0,0.35);}
+.ps-step.active{color:var(--hi);}
+
+/* ═══════════════════════════════════════════
+   MAIN SCROLL AREA
+═══════════════════════════════════════════ */
+.scroll{
+  flex:1;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  position:relative;z-index:10;
+  padding:0 20px;
+}
+.scroll::-webkit-scrollbar{display:none;}
+
+/* ═══════════════════════════════════════════
+   STEP SYSTEM
+═══════════════════════════════════════════ */
+.step{display:none;padding-top:20px;}
+.step.in{display:block;animation:stepIn .4s var(--ease) both;}
+.step.out{display:block;animation:stepOut .25s var(--fast) both;}
+
+@keyframes stepIn{
+  from{opacity:0;transform:translateX(30px) skewX(-1deg)}
+  to{opacity:1;transform:translateX(0) skewX(0)}
+}
+@keyframes stepOut{
+  from{opacity:1;transform:translateX(0)}
+  to{opacity:0;transform:translateX(-30px)}
+}
+
+/* ═══════════════════════════════════════════
+   QUESTION HEADER — HUD STYLE
+═══════════════════════════════════════════ */
+.q-meta{
+  display:flex;align-items:center;gap:8px;margin-bottom:16px;
+}
+.q-num{
+  font-size:8px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--hi);border:1px solid rgba(200,255,0,0.3);
+  padding:3px 8px;
+}
+.q-slash{color:var(--dim);font-size:9px;}
+.q-cat{font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);}
+
+.q-title{
+  font-family:var(--cond);
+  font-size:clamp(28px,7vw,38px);
+  font-weight:900;line-height:1.0;
+  letter-spacing:-.01em;
+  text-transform:uppercase;
+  color:#fff;
+  margin-bottom:4px;
+  position:relative;
+}
+/* glitch accent line */
+.q-title::after{
+  content:'';display:block;width:32px;height:2px;
+  background:var(--hi);margin-top:10px;
+}
+
+.q-hint{
+  font-size:11px;color:var(--dim);line-height:1.5;
+  margin-top:10px;margin-bottom:24px;
+  letter-spacing:.02em;
+}
+
+/* ═══════════════════════════════════════════
+   OPTION CARDS — TACTICAL
+═══════════════════════════════════════════ */
+.opts{display:flex;flex-direction:column;gap:6px;}
+.opts.cols{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+
+.opt{
+  position:relative;overflow:hidden;
+  background:var(--c1);
+  border:1px solid var(--wire);
+  cursor:pointer;
+  transition:border-color .15s,background .15s;
+  user-select:none;
+}
+/* left accent bar */
+.opt::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:2px;
+  background:var(--hi);transform:scaleY(0);transform-origin:bottom;
+  transition:transform .25s var(--ease);
+}
+.opt:hover{border-color:var(--wire2);background:var(--c2);}
+.opt:hover::before{transform:scaleY(0.4);}
+.opt:active{transform:scale(.987);}
+.opt.sel{
+  border-color:rgba(200,255,0,0.35);
+  background:var(--hi3);
+}
+.opt.sel::before{transform:scaleY(1);}
+
+/* scan line flash on select */
+.opt.sel::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,var(--hi2),transparent);
+  animation:scan .35s ease-out forwards;
+}
+@keyframes scan{from{opacity:1;transform:translateX(-100%)}to{opacity:0;transform:translateX(100%)}}
+
+.opt-body{
+  display:flex;align-items:center;gap:12px;
+  padding:14px 14px 14px 16px;
+  position:relative;z-index:1;
+}
+.opts.cols .opt-body{
+  flex-direction:column;align-items:flex-start;
+  padding:16px 14px 14px;gap:8px;
+}
+
+.opt-idx{
+  font-size:9px;letter-spacing:.1em;color:var(--dim);
+  font-weight:700;flex-shrink:0;width:16px;
+  transition:color .15s;
+}
+.opt.sel .opt-idx{color:var(--hi);}
+
+.opt-icon{font-size:18px;flex-shrink:0;}
+.opts.cols .opt-icon{font-size:22px;}
+
+.opt-label{
+  font-family:var(--cond);
+  font-size:15px;font-weight:600;
+  letter-spacing:.02em;color:var(--mid);
+  transition:color .15s;line-height:1.2;
+  text-transform:uppercase;
+}
+.opt.sel .opt-label{color:#fff;}
+.opts.cols .opt-label{font-size:13px;}
+
+.opt-check{
+  margin-left:auto;flex-shrink:0;
+  width:16px;height:16px;border:1px solid var(--wire2);
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s var(--ease);
+}
+.opt-check svg{opacity:0;transform:scale(0);transition:all .2s var(--ease);}
+.opt.sel .opt-check{border-color:var(--hi);background:var(--hi);}
+.opt.sel .opt-check svg{opacity:1;transform:scale(1);}
+.opts.cols .opt-check{display:none;}
+
+/* ═══════════════════════════════════════════
+   GENDER — LARGE FORMAT
+═══════════════════════════════════════════ */
+.gender-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;}
+.gcrd{
+  position:relative;overflow:hidden;
+  background:var(--c1);border:1px solid var(--wire);
+  padding:28px 16px 22px;
+  text-align:center;cursor:pointer;
+  transition:border-color .15s,background .15s;
+  user-select:none;
+}
+.gcrd::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:2px;
+  background:var(--hi);transform:scaleY(0);transform-origin:bottom;
+  transition:transform .25s var(--ease);
+}
+.gcrd:hover{border-color:var(--wire2);}
+.gcrd:active{transform:scale(.987);}
+.gcrd.sel{border-color:rgba(200,255,0,0.35);background:var(--hi3);}
+.gcrd.sel::before{transform:scaleY(1);}
+.gcrd-glyph{
+  font-family:var(--cond);font-size:42px;font-weight:900;
+  color:var(--wire3);display:block;margin-bottom:8px;
+  transition:color .2s;letter-spacing:-.02em;text-transform:uppercase;
+}
+.gcrd.sel .gcrd-glyph{color:var(--hi);}
+.gcrd-name{
+  font-family:var(--cond);font-size:11px;font-weight:700;
+  letter-spacing:.18em;text-transform:uppercase;color:var(--dim);
+  transition:color .2s;
+}
+.gcrd.sel .gcrd-name{color:var(--mid);}
+
+/* ═══════════════════════════════════════════
+   SLIDER — INSTRUMENT STYLE
+═══════════════════════════════════════════ */
+.instrument{margin-bottom:28px;}
+
+.inst-readout{
+  position:relative;
+  background:var(--c1);border:1px solid var(--wire);
+  padding:20px 20px 16px;
+  margin-bottom:12px;
+  text-align:center;
+  overflow:hidden;
+}
+/* corner ticks */
+.inst-readout::before,
+.inst-readout::after{
+  content:'';position:absolute;width:8px;height:8px;
+  border-color:rgba(200,255,0,0.3);border-style:solid;
+}
+.inst-readout::before{top:0;left:0;border-width:1px 0 0 1px;}
+.inst-readout::after{bottom:0;right:0;border-width:0 1px 1px 0;}
+
+.inst-label{
+  font-size:8px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--dim);margin-bottom:6px;
+}
+.inst-val{
+  font-family:var(--cond);font-weight:900;
+  font-size:72px;line-height:1;
+  color:var(--hi);letter-spacing:-.02em;
+}
+.inst-unit{
+  font-family:var(--mono);font-size:13px;
+  color:var(--dim);margin-left:2px;letter-spacing:.08em;
+}
+
+.unit-sw{
+  display:flex;width:fit-content;margin:0 auto 14px;
+  border:1px solid var(--wire2);overflow:hidden;
+}
+.us-btn{
+  padding:6px 20px;background:none;border:none;cursor:pointer;
+  font-family:var(--mono);font-size:10px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);transition:all .15s;
+}
+.us-btn.on{background:var(--hi);color:var(--ink);}
+
+/* range track */
+.rng-outer{position:relative;padding:0 0 16px;}
+.rng-track{height:2px;background:var(--c4);position:relative;margin-bottom:0;}
+.rng-prog{
+  position:absolute;left:0;top:0;height:100%;
+  background:var(--hi);
+  box-shadow:0 0 8px rgba(200,255,0,0.4);
+}
+
+input[type=range]{
+  position:absolute;inset:0;width:100%;
+  -webkit-appearance:none;appearance:none;
+  background:transparent;cursor:pointer;outline:none;
+  height:28px;top:-13px;margin:0;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:20px;height:20px;
+  background:var(--ink);
+  border:2px solid var(--hi);
+  border-radius:0;/* square — tactical */
+  box-shadow:0 0 0 4px rgba(200,255,0,0.1),0 0 16px rgba(200,255,0,0.2);
+  transition:box-shadow .15s,transform .12s;
+}
+input[type=range]:active::-webkit-slider-thumb{
+  transform:scale(1.2);
+  box-shadow:0 0 0 8px rgba(200,255,0,0.12),0 0 24px rgba(200,255,0,0.3);
+}
+
+.rng-minmax{display:flex;justify-content:space-between;margin-top:8px;}
+.rng-minmax span{font-size:9px;letter-spacing:.1em;color:var(--dim);}
+
+/* tick marks */
+.ticks{
+  display:flex;justify-content:space-between;
+  padding:0 1px;margin-top:3px;
+}
+.tick{width:1px;height:4px;background:var(--c4);}
+.tick:nth-child(5n+1){height:7px;background:var(--wire2);}
+
+/* ═══════════════════════════════════════════
+   ACTIVITY — LIST
+═══════════════════════════════════════════ */
+.act-list{display:flex;flex-direction:column;gap:5px;}
+.ac{
+  display:flex;align-items:center;gap:0;
+  background:var(--c1);border:1px solid var(--wire);
+  cursor:pointer;overflow:hidden;position:relative;
+  transition:border-color .15s,background .15s;user-select:none;
+}
+.ac::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:2px;
+  background:var(--hi);transform:scaleY(0);transform-origin:bottom;
+  transition:transform .25s var(--ease);
+}
+.ac:hover{border-color:var(--wire2);}
+.ac:active{transform:scale(.99);}
+.ac.sel{border-color:rgba(200,255,0,0.35);background:var(--hi3);}
+.ac.sel::before{transform:scaleY(1);}
+
+.ac-num{
+  width:36px;padding:16px 0;
+  text-align:center;border-right:1px solid var(--wire);
+  font-size:10px;font-weight:700;letter-spacing:.06em;
+  color:var(--dim);flex-shrink:0;transition:all .15s;
+  font-family:var(--mono);
+}
+.ac.sel .ac-num{color:var(--hi);border-right-color:rgba(200,255,0,.2);}
+
+.ac-icon{
+  width:44px;padding:0 12px;font-size:16px;flex-shrink:0;
+}
+.ac-info{flex:1;padding:14px 12px 14px 0;}
+.ac-name{
+  font-family:var(--cond);font-size:14px;font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase;
+  color:var(--mid);transition:color .15s;
+}
+.ac.sel .ac-name{color:#fff;}
+.ac-desc{font-size:10px;color:var(--dim);letter-spacing:.02em;margin-top:1px;}
+
+.ac-freq{
+  padding:0 14px;
+  font-family:var(--mono);font-size:10px;font-weight:700;
+  color:var(--dim);letter-spacing:.04em;white-space:nowrap;flex-shrink:0;
+  transition:color .15s;
+}
+.ac.sel .ac-freq{color:var(--hi);}
+
+/* ═══════════════════════════════════════════
+   ANALYSIS — PROCESSING SCREEN
+═══════════════════════════════════════════ */
+.proc{
+  padding:24px 0 24px;
+  display:flex;flex-direction:column;align-items:center;
+}
+
+.proc-ring{
+  position:relative;width:100px;height:100px;
+  margin-bottom:28px;
+}
+.proc-ring svg{transform:rotate(-90deg);}
+.pr-bg{fill:none;stroke:var(--c3);stroke-width:1;}
+.pr-square{
+  fill:none;stroke:var(--c4);stroke-width:1;
+  stroke-dasharray:4 4;
+}
+.pr-arc{
+  fill:none;stroke:var(--hi);stroke-width:2;stroke-linecap:square;
+  stroke-dasharray:271;stroke-dashoffset:271;
+  transition:stroke-dashoffset 3.2s cubic-bezier(0.1,0.9,0.2,1);
+  filter:drop-shadow(0 0 4px rgba(200,255,0,0.5));
+}
+.proc-icon{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;
+}
+.proc-pct{
+  position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);
+  font-family:var(--mono);font-size:9px;font-weight:700;
+  color:var(--hi);letter-spacing:.1em;
+  white-space:nowrap;
+}
+
+.proc-title{
+  font-family:var(--cond);font-size:20px;font-weight:900;
+  letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;
+}
+.proc-sub{
+  font-size:10px;color:var(--dim);letter-spacing:.1em;
+  text-align:center;text-transform:uppercase;margin-bottom:24px;
+}
+
+.proc-log{width:100%;display:flex;flex-direction:column;gap:5px;}
+.plog{
+  display:flex;align-items:center;gap:10px;
+  padding:11px 12px;
+  background:var(--c1);border:1px solid var(--wire);
+  opacity:0;transform:translateX(10px);
+  transition:opacity .35s var(--ease),transform .35s var(--ease),border-color .3s;
+}
+.plog.show{opacity:1;transform:translateX(0);}
+.plog.done{border-left:2px solid rgba(200,255,0,.4);}
+.plog-bullet{
+  width:5px;height:5px;background:var(--c4);flex-shrink:0;
+  transition:background .2s;
+}
+.plog.done .plog-bullet{background:var(--hi);}
+.plog-txt{
+  font-size:10px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--dim);transition:color .2s;flex:1;
+}
+.plog.show .plog-txt{color:var(--mid);}
+.plog.done .plog-txt{color:var(--dim);}
+.plog-status{
+  font-size:9px;font-weight:700;letter-spacing:.1em;
+  color:var(--dim);transition:color .2s;
+}
+.plog.done .plog-status{color:var(--hi);}
+
+/* ═══════════════════════════════════════════
+   RESULT — BRIEFING SCREEN
+═══════════════════════════════════════════ */
+.brief{padding:8px 0 28px;}
+
+.brief-eye{
+  display:flex;align-items:center;gap:8px;margin-bottom:14px;
+}
+.brief-eye-line{flex:1;height:1px;background:var(--wire);}
+.brief-eye-tag{
+  font-size:8px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--dim);white-space:nowrap;padding:0 2px;
+}
+.brief-eye-dot{
+  width:5px;height:5px;background:var(--hi);
+  animation:blink 1.6s ease-in-out infinite;
+}
+
+.brief-title{
+  font-family:var(--cond);
+  font-size:clamp(48px,11vw,64px);
+  font-weight:900;line-height:.9;letter-spacing:-.02em;
+  text-transform:uppercase;color:#fff;
+  margin-bottom:16px;
+}
+.brief-title em{color:var(--hi);font-style:normal;}
+.brief-title small{
+  display:block;font-size:13px;font-weight:700;
+  letter-spacing:.2em;color:var(--dim);margin-bottom:4px;
+}
+
+.brief-desc{
+  font-size:11px;color:var(--dim);line-height:1.65;
+  letter-spacing:.03em;margin-bottom:20px;
+  border-left:2px solid rgba(200,255,0,.3);
+  padding-left:12px;
+}
+.brief-desc strong{color:var(--mid);font-weight:400;}
+
+/* data grid */
+.data-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:1px;
+  background:var(--c3);
+  border:1px solid var(--wire);
+  margin-bottom:16px;
+  overflow:hidden;
+}
+.dg-cell{
+  background:var(--c1);padding:14px 14px;
+  animation:cellIn .4s var(--ease) both;
+}
+.dg-cell:nth-child(1){animation-delay:.05s}
+.dg-cell:nth-child(2){animation-delay:.10s}
+.dg-cell:nth-child(3){animation-delay:.15s}
+.dg-cell:nth-child(4){animation-delay:.20s}
+@keyframes cellIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+.dg-label{font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:6px;}
+.dg-val{
+  font-family:var(--cond);font-size:28px;font-weight:900;
+  line-height:1;color:var(--hi);letter-spacing:-.01em;
+}
+.dg-unit{font-size:10px;color:var(--dim);letter-spacing:.06em;margin-top:2px;}
+
+/* features */
+.feat-block{
+  border:1px solid var(--wire);
+  margin-bottom:14px;overflow:hidden;
+}
+.feat-head{
+  background:var(--c2);padding:8px 14px;
+  display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid var(--wire);
+}
+.feat-head-tag{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--hi);}
+.feat-head-line{flex:1;height:1px;background:var(--wire);}
+.feat-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:10px 14px;border-bottom:1px solid var(--wire);
+}
+.feat-item:last-child{border-bottom:none;}
+.feat-bullet{
+  width:3px;height:3px;background:var(--hi);flex-shrink:0;margin-top:5px;
+}
+.feat-txt{font-size:11px;color:var(--dim);line-height:1.5;letter-spacing:.02em;}
+
+/* urgency */
+.urg{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;
+  background:rgba(255,59,59,.05);
+  border:1px solid rgba(255,59,59,.18);
+  margin-bottom:18px;
+}
+.urg-dot{
+  width:5px;height:5px;background:var(--red);flex-shrink:0;
+  animation:blink 1.2s ease-in-out infinite;
+}
+.urg-txt{font-size:10px;color:rgba(255,130,130,.8);letter-spacing:.03em;line-height:1.45;}
+.urg-txt b{color:var(--red);}
+
+/* ═══════════════════════════════════════════
+   BACK BUTTON
+═══════════════════════════════════════════ */
+.btn-back{
+  display:flex;align-items:center;gap:6px;
+  background:none;border:none;cursor:pointer;
+  font-family:var(--mono);font-size:9px;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;
+  color:var(--dim);transition:color .15s;padding:0;
+}
+.btn-back:hover{color:var(--mid);}
+.btn-back svg{transition:transform .15s;}
+.btn-back:hover svg{transform:translateX(-2px);}
+
+/* ═══════════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════════ */
+.footer{
+  flex-shrink:0;position:relative;z-index:20;
+  padding:10px 20px max(20px,env(safe-area-inset-bottom,20px));
+}
+.footer::before{
+  content:'';position:absolute;bottom:100%;left:0;right:0;height:50px;
+  background:linear-gradient(to top,var(--ink) 40%,transparent);
+  pointer-events:none;
+}
+
+.btn-next{
+  width:100%;
+  padding:15px 20px;
+  background:var(--c2);
+  border:1px solid var(--wire);
+  cursor:pointer;
+  font-family:var(--cond);font-size:13px;font-weight:700;
+  letter-spacing:.16em;text-transform:uppercase;
+  color:var(--dim);
+  transition:all .15s;
+  opacity:.4;pointer-events:none;
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-next.ready{
+  opacity:1;pointer-events:all;
+  border-color:rgba(200,255,0,.25);color:var(--mid);
+}
+.btn-next.ready:hover{
+  background:var(--hi3);border-color:rgba(200,255,0,.5);color:#fff;
+}
+.btn-next.ready:active{transform:scale(.985);}
+
+/* slide indicator */
+.btn-next .btn-arr{
+  font-size:14px;transition:transform .15s;
+}
+.btn-next.ready:hover .btn-arr{transform:translateX(3px);}
+
+/* CTA */
+.btn-cta{
+  width:100%;padding:17px 20px;
+  background:var(--hi);border:none;cursor:pointer;
+  font-family:var(--cond);font-size:15px;font-weight:900;
+  letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);
+  transition:transform .12s,box-shadow .2s;
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-cta::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,rgba(255,255,255,.15),transparent 50%);
+}
+.btn-cta:hover{box-shadow:0 0 32px rgba(200,255,0,.3);transform:translateY(-1px);}
+.btn-cta:active{transform:scale(.985);}
+
+.trust-row{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  margin-top:8px;
+}
+.trust-row span{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);}
+.trust-sep{color:var(--wire2);}
+
+.gone{display:none!important;}
+
+/* ═══════════════════════════════════════════
+   AMBIENT LIGHT LEAKS
+═══════════════════════════════════════════ */
+.leak{
+  position:absolute;pointer-events:none;z-index:1;
+  border-radius:50%;filter:blur(60px);
+}
+.leak-a{
+  width:300px;height:200px;
+  background:rgba(200,255,0,.025);
+  top:60px;right:-80px;
+}
+.leak-b{
+  width:200px;height:300px;
+  background:rgba(100,100,255,.02);
+  bottom:100px;left:-60px;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="leak leak-a"></div>
+  <div class="leak leak-b"></div>
+
+  <!-- STATUS BAR -->
+  <div class="statusbar" id="statusbar">
+    <div class="sb-inner">
+      <span class="sb-logo"><b>GRID</b>360</span>
+      <span class="sb-id">ATHLETE ASSESSMENT v2.4</span>
+      <span class="sb-live"><span class="sb-dot"></span>LIVE</span>
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-system" id="progressSystem">
+    <div class="ps-top">
+      <span class="ps-label">Profile completion</span>
+      <span class="ps-pct" id="psPct">20%</span>
+    </div>
+    <div class="seg-bar" id="segBar">
+      <div class="seg active" id="seg1"></div>
+      <div class="seg" id="seg2"></div>
+      <div class="seg" id="seg3"></div>
+      <div class="seg" id="seg4"></div>
+      <div class="seg" id="seg5"></div>
+    </div>
+    <div class="ps-steps">
+      <span class="ps-step active" id="pss1">Goal</span>
+      <span class="ps-step" id="pss2">Sex</span>
+      <span class="ps-step" id="pss3">Weight</span>
+      <span class="ps-step" id="pss4">Height</span>
+      <span class="ps-step" id="pss5">Routine</span>
+    </div>
+  </div>
+
+  <!-- SCROLL BODY -->
+  <div class="scroll" id="scroll">
+
+    <!-- ─ S1 GOAL ─ -->
+    <div class="step in" id="s1">
+      <div class="q-meta">
+        <span class="q-num">01 / 05</span>
+        <span class="q-slash">//</span>
+        <span class="q-cat">Primary objective</span>
+      </div>
+      <h2 class="q-title">What's your<br/>main goal?</h2>
+      <p class="q-hint">This determines your entire training architecture.</p>
+      <div class="opts" id="s1opts">
+        <div class="opt" data-v="lose" onclick="pick(this,1,event)">
+          <div class="opt-body">
+            <span class="opt-idx">A</span>
+            <span class="opt-icon">🔥</span>
+            <span class="opt-label">Lose weight &amp; tone up</span>
+            <div class="opt-check">
+              <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
+                <path d="M1 3L3 5L7 1" stroke="#050508" stroke-width="1.5" stroke-linecap="square"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="opt" data-v="build" onclick="pick(this,1,event)">
+          <div class="opt-body">
+            <span class="opt-idx">B</span>
+            <span class="opt-icon">💪</span>
+            <span class="opt-label">Build muscle mass</span>
+            <div class="opt-check">
+              <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
+                <path d="M1 3L3 5L7 1" stroke="#050508" stroke-width="1.5" stroke-linecap="square"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="opt" data-v="health" onclick="pick(this,1,event)">
+          <div class="opt-body">
+            <span class="opt-idx">C</span>
+            <span class="opt-icon">❤️</span>
+            <span class="opt-label">Improve overall health</span>
+            <div class="opt-check">
+              <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
+                <path d="M1 3L3 5L7 1" stroke="#050508" stroke-width="1.5" stroke-linecap="square"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="opt" data-v="perf" onclick="pick(this,1,event)">
+          <div class="opt-body">
+            <span class="opt-idx">D</span>
+            <span class="opt-icon">⚡</span>
+            <span class="opt-label">Athletic performance</span>
+            <div class="opt-check">
+              <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
+                <path d="M1 3L3 5L7 1" stroke="#050508" stroke-width="1.5" stroke-linecap="square"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ S2 SEX ─ -->
+    <div class="step" id="s2">
+      <div class="q-meta">
+        <span class="q-num">02 / 05</span>
+        <span class="q-slash">//</span>
+        <span class="q-cat">Biological profile</span>
+      </div>
+      <h2 class="q-title">Biological<br/>sex</h2>
+      <p class="q-hint">Used for hormonal baseline and metabolic calibration.</p>
+      <div class="gender-row">
+        <div class="gcrd" data-v="male" onclick="pickG(this,2)">
+          <span class="gcrd-glyph">♂</span>
+          <span class="gcrd-name">Male</span>
+        </div>
+        <div class="gcrd" data-v="female" onclick="pickG(this,2)">
+          <span class="gcrd-glyph">♀</span>
+          <span class="gcrd-name">Female</span>
+        </div>
+      </div>
+      <div class="opt" data-v="other" onclick="pickG(this,2)">
+        <div class="opt-body">
+          <span class="opt-idx">—</span>
+          <span class="opt-label">Prefer not to say</span>
+          <div class="opt-check">
+            <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
+              <path d="M1 3L3 5L7 1" stroke="#050508" stroke-width="1.5" stroke-linecap="square"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ S3 WEIGHT ─ -->
+    <div class="step" id="s3">
+      <div class="q-meta">
+        <span class="q-num">03 / 05</span>
+        <span class="q-slash">//</span>
+        <span class="q-cat">Mass input</span>
+      </div>
+      <h2 class="q-title">Current<br/>weight</h2>
+      <p class="q-hint">Baseline mass for caloric and macro computation.</p>
+      <div class="instrument">
+        <div class="unit-sw">
+          <button class="us-btn on" id="wkg" onclick="setWU('kg')">KG</button>
+          <button class="us-btn" id="wlb" onclick="setWU('lbs')">LBS</button>
+        </div>
+        <div class="inst-readout">
+          <div class="inst-label">Body mass</div>
+          <div>
+            <span class="inst-val" id="wval">75</span><span class="inst-unit" id="wlabel">kg</span>
+          </div>
+        </div>
+        <div class="rng-outer">
+          <div class="rng-track">
+            <div class="rng-prog" id="wprog" style="width:33%"></div>
+            <input type="range" id="wslider" min="40" max="180" value="75" step="1" oninput="rng('w')"/>
+          </div>
+          <div class="ticks" id="wticks"></div>
+          <div class="rng-minmax">
+            <span id="wmin">40 kg</span><span id="wmax">180 kg</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ S4 HEIGHT ─ -->
+    <div class="step" id="s4">
+      <div class="q-meta">
+        <span class="q-num">04 / 05</span>
+        <span class="q-slash">//</span>
+        <span class="q-cat">Stature input</span>
+      </div>
+      <h2 class="q-title">Your<br/>height</h2>
+      <p class="q-hint">Calculates body composition ratio and training load.</p>
+      <div class="instrument">
+        <div class="unit-sw">
+          <button class="us-btn on" id="hcm" onclick="setHU('cm')">CM</button>
+          <button class="us-btn" id="hft" onclick="setHU('ft')">FT</button>
+        </div>
+        <div class="inst-readout">
+          <div class="inst-label">Stature</div>
+          <div>
+            <span class="inst-val" id="hval">175</span><span class="inst-unit" id="hlabel">cm</span>
+          </div>
+        </div>
+        <div class="rng-outer">
+          <div class="rng-track">
+            <div class="rng-prog" id="hprog" style="width:46%"></div>
+            <input type="range" id="hslider" min="140" max="220" value="175" step="1" oninput="rng('h')"/>
+          </div>
+          <div class="ticks" id="hticks"></div>
+          <div class="rng-minmax">
+            <span id="hmin">140 cm</span><span id="hmax">220 cm</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ S5 ROUTINE ─ -->
+    <div class="step" id="s5">
+      <div class="q-meta">
+        <span class="q-num">05 / 05</span>
+        <span class="q-slash">//</span>
+        <span class="q-cat">Activity classification</span>
+      </div>
+      <h2 class="q-title">Weekly<br/>routine</h2>
+      <p class="q-hint">Determines training volume, frequency and recovery windows.</p>
+      <div class="act-list" id="s5opts">
+        <div class="ac" data-v="sed" onclick="pickA(this,5)">
+          <div class="ac-num">01</div>
+          <div class="ac-icon">🛋️</div>
+          <div class="ac-info">
+            <div class="ac-name">Sedentary</div>
+            <div class="ac-desc">Little or no exercise</div>
+          </div>
+          <div class="ac-freq">0d/wk</div>
+        </div>
+        <div class="ac" data-v="light" onclick="pickA(this,5)">
+          <div class="ac-num">02</div>
+          <div class="ac-icon">🚶</div>
+          <div class="ac-info">
+            <div class="ac-name">Light</div>
+            <div class="ac-desc">Walking, light movement</div>
+          </div>
+          <div class="ac-freq">1–2d/wk</div>
+        </div>
+        <div class="ac" data-v="mod" onclick="pickA(this,5)">
+          <div class="ac-num">03</div>
+          <div class="ac-icon">🏃</div>
+          <div class="ac-info">
+            <div class="ac-name">Moderate</div>
+            <div class="ac-desc">Regular gym or sport</div>
+          </div>
+          <div class="ac-freq">3–4d/wk</div>
+        </div>
+        <div class="ac" data-v="high" onclick="pickA(this,5)">
+          <div class="ac-num">04</div>
+          <div class="ac-icon">🏋️</div>
+          <div class="ac-info">
+            <div class="ac-name">Very Active</div>
+            <div class="ac-desc">Hard training, physical job</div>
+          </div>
+          <div class="ac-freq">5–6d/wk</div>
+        </div>
+        <div class="ac" data-v="ath" onclick="pickA(this,5)">
+          <div class="ac-num">05</div>
+          <div class="ac-icon">🏆</div>
+          <div class="ac-info">
+            <div class="ac-name">Athlete</div>
+            <div class="ac-desc">Elite training, 2×/day</div>
+          </div>
+          <div class="ac-freq">7d/wk</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ S6 PROCESSING ─ -->
+    <div class="step" id="s6">
+      <div class="proc">
+        <div class="proc-ring">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle class="pr-bg" cx="50" cy="50" r="43"/>
+            <circle class="pr-square" cx="50" cy="50" r="43"/>
+            <circle class="pr-arc" id="pArc" cx="50" cy="50" r="43"/>
+          </svg>
+          <div class="proc-icon" id="pIcon">🧬</div>
+          <div class="proc-pct" id="pPct">0%</div>
+        </div>
+        <h3 class="proc-title">Processing profile</h3>
+        <p class="proc-sub">Analyzing 300+ training variables</p>
+        <div class="proc-log">
+          <div class="plog" id="pl0">
+            <div class="plog-bullet"></div>
+            <span class="plog-txt">Metabolic baseline calculation</span>
+            <span class="plog-status" id="ps0">PENDING</span>
+          </div>
+          <div class="plog" id="pl1">
+            <div class="plog-bullet"></div>
+            <span class="plog-txt">Training protocol matching</span>
+            <span class="plog-status" id="ps1">PENDING</span>
+          </div>
+          <div class="plog" id="pl2">
+            <div class="plog-bullet"></div>
+            <span class="plog-txt">Weekly periodization structure</span>
+            <span class="plog-status" id="ps2">PENDING</span>
+          </div>
+          <div class="plog" id="pl3">
+            <div class="plog-bullet"></div>
+            <span class="plog-txt">Nutrition target computation</span>
+            <span class="plog-status" id="ps3">PENDING</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ S7 RESULT ─ -->
+    <div class="step" id="s7">
+      <div class="brief">
+        <div class="brief-eye">
+          <div class="brief-eye-line"></div>
+          <span class="brief-eye-tag">Assessment complete</span>
+          <div class="brief-eye-dot"></div>
+          <div class="brief-eye-line"></div>
+        </div>
+
+        <h1 class="brief-title">
+          <small>Your protocol</small>
+          <em id="planName">SHRED</em>
+          <span style="font-size:.55em;letter-spacing:.04em;color:rgba(255,255,255,.4);">PROTOCOL</span>
+        </h1>
+
+        <p class="brief-desc" id="briefDesc">
+          Science-backed fat-loss protocol combining metabolic resistance training with a precision caloric deficit. Projected results in <strong>10 weeks</strong>.
+        </p>
+
+        <div class="data-grid">
+          <div class="dg-cell">
+            <div class="dg-label">Daily calories</div>
+            <div class="dg-val" id="dcal">1,840</div>
+            <div class="dg-unit">kcal / day</div>
+          </div>
+          <div class="dg-cell">
+            <div class="dg-label">Weekly sessions</div>
+            <div class="dg-val" id="dsess">4</div>
+            <div class="dg-unit">workouts</div>
+          </div>
+          <div class="dg-cell">
+            <div class="dg-label">Timeline</div>
+            <div class="dg-val" id="dtime">10</div>
+            <div class="dg-unit">weeks to goal</div>
+          </div>
+          <div class="dg-cell">
+            <div class="dg-label">Match score</div>
+            <div class="dg-val">98<span style="font-size:14px">%</span></div>
+            <div class="dg-unit">compatibility</div>
+          </div>
+        </div>
+
+        <div class="feat-block">
+          <div class="feat-head">
+            <span class="feat-head-tag">Protocol includes</span>
+            <div class="feat-head-line"></div>
+          </div>
+          <div class="feat-item"><div class="feat-bullet"></div><span class="feat-txt">AI-personalized workouts — recalibrated weekly from performance data</span></div>
+          <div class="feat-item"><div class="feat-bullet"></div><span class="feat-txt">Custom macro targets and daily meal guidance for your metabolic rate</span></div>
+          <div class="feat-item"><div class="feat-bullet"></div><span class="feat-txt">Smart recovery windows — prevents adaptation stall and overtraining</span></div>
+          <div class="feat-item"><div class="feat-bullet"></div><span class="feat-txt">Real-time progress metrics — visualize every measurable milestone</span></div>
+          <div class="feat-item"><div class="feat-bullet"></div><span class="feat-txt">500+ coached exercise videos with biomechanical technique cues</span></div>
+        </div>
+
+        <div class="urg">
+          <div class="urg-dot"></div>
+          <p class="urg-txt"><b>127 athletes</b> activated their plan in the last 24h. Your slot is held for <b>15 minutes</b>.</p>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /scroll -->
+
+  <!-- FOOTER -->
+  <footer class="footer" id="footer">
+    <button class="btn-back gone" id="btnBack" onclick="back()">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <path d="M8 10L4 6L8 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+      </svg>
+      Back
+    </button>
+    <button class="btn-next" id="btnNext" onclick="next()">
+      <span>Continue</span>
+      <span class="btn-arr">→</span>
+    </button>
+    <div class="gone" id="ctaZone">
+      <button class="btn-cta" onclick="cta()">
+        Activate my protocol
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+        </svg>
+      </button>
+      <div class="trust-row">
+        <span>Secure checkout</span>
+        <span class="trust-sep">·</span>
+        <span>Cancel anytime</span>
+        <span class="trust-sep">·</span>
+        <span>7-day free trial</span>
+      </div>
+    </div>
+  </footer>
+
+</div><!-- /app -->
+
+<script>
+/* ══ AUDIO ══════════════════════════════ */
+const AC=new(window.AudioContext||window.webkitAudioContext)();
+const resume=()=>AC.state==='suspended'&&AC.resume();
+document.addEventListener('touchstart',resume,{once:true,passive:true});
+document.addEventListener('click',resume,{once:true});
+
+function tone(freq,type,dur,vol=.05){
+  try{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.connect(g);g.connect(AC.destination);
+    o.type=type;o.frequency.value=freq;
+    const t=AC.currentTime;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol,t+.008);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.start();o.stop(t+dur);
+  }catch(e){}
+}
+const sfx={
+  click: ()=>tone(660,'square',.06,.025),
+  sel:   ()=>{tone(1047,'sine',.12,.04);setTimeout(()=>tone(1319,'sine',.1,.035),60)},
+  next:  ()=>{tone(660,'square',.05,.025);setTimeout(()=>tone(880,'sine',.12,.04),80)},
+  tick:  ()=>tone(440,'sine',.05,.02),
+  win:   ()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,'sine',.25,.055),i*80)),
+};
+
+/* ══ STATE ══════════════════════════════ */
+const S={step:1,ans:{},wu:'kg',hu:'cm'};
+
+/* ══ TICKS INIT ═════════════════════════ */
+function makeTicks(id,count){
+  const c=document.getElementById(id);
+  for(let i=0;i<count;i++){const d=document.createElement('div');d.className='tick';c.appendChild(d);}
+}
+makeTicks('wticks',21);
+makeTicks('hticks',21);
+
+/* ══ RANGE ══════════════════════════════ */
+function rng(t){
+  sfx.tick();
+  if(t==='w'){
+    const s=document.getElementById('wslider');
+    const v=+s.value,p=(v-+s.min)/(+s.max-+s.min)*100;
+    document.getElementById('wprog').style.width=p+'%';
+    document.getElementById('wval').textContent=S.wu==='lbs'?Math.round(v*2.20462):v;
+    S.ans.s3=v;
+  } else {
+    const s=document.getElementById('hslider');
+    const v=+s.value,p=(v-+s.min)/(+s.max-+s.min)*100;
+    document.getElementById('hprog').style.width=p+'%';
+    if(S.hu==='ft'){
+      const ti=v/2.54,ft=Math.floor(ti/12),inch=Math.round(ti%12);
+      document.getElementById('hval').textContent=ft+"'"+inch+'"';
+      document.getElementById('hlabel').textContent='';
+    } else {
+      document.getElementById('hval').textContent=v;
+      document.getElementById('hlabel').textContent='cm';
+    }
+    S.ans.s4=v;
+  }
+}
+
+function setWU(u){
+  S.wu=u;
+  document.getElementById('wkg').classList.toggle('on',u==='kg');
+  document.getElementById('wlb').classList.toggle('on',u==='lbs');
+  const s=document.getElementById('wslider');
+  if(u==='lbs'){
+    s.min=88;s.max=397;s.value=Math.round((+s.value||75)*2.20462);
+    document.getElementById('wmin').textContent='88 lbs';
+    document.getElementById('wmax').textContent='397 lbs';
+    document.getElementById('wlabel').textContent='lbs';
+  } else {
+    s.min=40;s.max=180;s.value=Math.round(+s.value/2.20462);
+    document.getElementById('wmin').textContent='40 kg';
+    document.getElementById('wmax').textContent='180 kg';
+    document.getElementById('wlabel').textContent='kg';
+  }
+  rng('w');
+}
+function setHU(u){
+  S.hu=u;
+  document.getElementById('hcm').classList.toggle('on',u==='cm');
+  document.getElementById('hft').classList.toggle('on',u==='ft');
+  if(u==='ft'){
+    document.getElementById('hmin').textContent="4'7\"";
+    document.getElementById('hmax').textContent="7'2\"";
+  } else {
+    document.getElementById('hmin').textContent='140 cm';
+    document.getElementById('hmax').textContent='220 cm';
+  }
+  rng('h');
+}
+
+/* ══ PICKS ══════════════════════════════ */
+function pick(el,s,e){
+  sfx.sel();
+  el.closest('.opts').querySelectorAll('.opt').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');
+  S.ans['s'+s]=el.dataset.v;
+  setTimeout(()=>s<=2?go(S.step+1):enableNext(),220);
+}
+function pickG(el,s){
+  sfx.sel();
+  document.querySelectorAll('#s'+s+' .gcrd, #s'+s+' .opt').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');
+  S.ans['s'+s]=el.dataset.v;
+  setTimeout(()=>go(S.step+1),220);
+}
+function pickA(el,s){
+  sfx.sel();
+  el.closest('.act-list').querySelectorAll('.ac').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');
+  S.ans['s'+s]=el.dataset.v;
+  enableNext();
+}
+
+/* ══ NAV ════════════════════════════════ */
+function enableNext(){document.getElementById('btnNext').classList.add('ready');}
+
+function next(){
+  if(!document.getElementById('btnNext').classList.contains('ready'))return;
+  sfx.next();go(S.step+1);
+}
+function back(){
+  if(S.step>1&&S.step<6){sfx.click();go(S.step-1);}
+}
+
+function go(to){
+  const from=document.getElementById('s'+S.step);
+  from.classList.add('out');
+  setTimeout(()=>{
+    from.classList.remove('in','out');
+    S.step=to;
+    const el=document.getElementById('s'+to);
+    el.classList.add('in');
+    document.getElementById('scroll').scrollTop=0;
+    updateUI(to);
+  },230);
+}
+
+function updateUI(n){
+  /* progress bar */
+  if(n<=5){
+    const pct=n*20;
+    document.getElementById('psPct').textContent=pct+'%';
+    for(let i=1;i<=5;i++){
+      const seg=document.getElementById('seg'+i);
+      const lbl=document.getElementById('pss'+i);
+      seg.classList.remove('active','done');
+      lbl.classList.remove('active','done');
+      if(i<n){seg.classList.add('done');lbl.classList.add('done');}
+      else if(i===n){seg.classList.add('active');lbl.classList.add('active');}
+    }
+  }
+  /* back button */
+  const bb=document.getElementById('btnBack');
+  bb.classList.toggle('gone',n<=1);
+
+  /* next button */
+  const bn=document.getElementById('btnNext');
+  if(n>=6){bn.classList.add('gone');}
+  else{
+    bn.classList.remove('gone','ready');
+    if(n===3||n===4)bn.classList.add('ready');
+    else if(S.ans['s'+n])bn.classList.add('ready');
+  }
+
+  /* header */
+  if(n===6){
+    document.getElementById('progressSystem').classList.add('gone');
+    startProc();
+  }
+  if(n===7){
+    document.getElementById('statusbar').querySelector('.sb-id').textContent='PROFILE LOCKED IN';
+    document.getElementById('ctaZone').classList.remove('gone');
+    buildResult();
+  }
+}
+
+/* ══ PROCESSING ═════════════════════════ */
+function startProc(){
+  const arc=document.getElementById('pArc');
+  const icon=document.getElementById('pIcon');
+  const pct=document.getElementById('pPct');
+  const icons=['🧬','📊','🏋️','🥗'];
+  const logs=[
+    {id:0,t:300,status:'RUNNING'},
+    {id:1,t:1000,status:'RUNNING'},
+    {id:2,t:1800,status:'RUNNING'},
+    {id:3,t:2600,status:'RUNNING'},
+  ];
+
+  setTimeout(()=>arc.style.strokeDashoffset='0',100);
+
+  /* animate pct counter */
+  let p=0;const piv=setInterval(()=>{
+    p=Math.min(p+1,100);
+    pct.textContent=p+'%';
+    if(p>=100)clearInterval(piv);
+  },32);
+
+  logs.forEach(({id,t,status},i)=>{
+    setTimeout(()=>{
+      const el=document.getElementById('pl'+id);
+      const st=document.getElementById('ps'+id);
+      el.classList.add('show');
+      st.textContent=status;
+      icon.textContent=icons[i];
+      tone(440+i*110,'sine',.18,.04);
+      if(i>0){
+        document.getElementById('pl'+(id-1)).classList.add('done');
+        document.getElementById('ps'+(id-1)).textContent='DONE';
+      }
+    },t);
+  });
+
+  setTimeout(()=>{
+    document.getElementById('pl3').classList.add('done');
+    document.getElementById('ps3').textContent='DONE';
+    icon.textContent='✅';
+    sfx.win();
+    setTimeout(()=>go(7),700);
+  },3600);
+}
+
+/* ══ RESULT ══════════════════════════════ */
+function buildResult(){
+  const goal=S.ans.s1,w=S.ans.s3||75,h=S.ans.s4||175;
+  const act=S.ans.s5;
+  const mults={sed:1.2,light:1.375,mod:1.55,high:1.725,ath:1.9};
+  const bmr=Math.round(10*w+6.25*h-5*28+(S.ans.s2==='female'?-161:5));
+  const tdee=Math.round(bmr*(mults[act]||1.55));
+
+  const map={
+    lose:  {cal:Math.round((tdee-380)/10)*10,sess:4,weeks:10,name:'SHRED',desc:'Fat-loss protocol — metabolic resistance training with precision caloric deficit. Target achieved in <strong>10 weeks</strong>.'},
+    build: {cal:Math.round((tdee+260)/10)*10,sess:5,weeks:14,name:'MASS',desc:'Hypertrophy protocol — progressive overload with precision nutrition timing. Projected growth in <strong>14 weeks</strong>.'},
+    perf:  {cal:Math.round(tdee/10)*10,sess:6,weeks:8,name:'ATHLETE',desc:'Performance protocol — periodized training with advanced carb cycling. Peak condition in <strong>8 weeks</strong>.'},
+    health:{cal:Math.round(tdee/10)*10,sess:4,weeks:12,name:'VITALITY',desc:'Wellness protocol — functional strength and anti-inflammatory nutrition. Sustained improvement over <strong>12 weeks</strong>.'},
+  };
+  const d=map[goal]||map.health;
+  document.getElementById('planName').textContent=d.name;
+  document.getElementById('briefDesc').innerHTML=d.desc;
+  document.getElementById('dcal').textContent=d.cal.toLocaleString();
+  document.getElementById('dsess').textContent=d.sess;
+  document.getElementById('dtime').textContent=d.weeks;
+}
+
+function cta(){
+  sfx.win();
+  const b=document.querySelector('.btn-cta');
+  b.textContent='Initializing…';
+  setTimeout(()=>window.location.href='https://grid360app.com',1400);
+}
+
+/* ══ INIT ════════════════════════════════ */
+rng('w');rng('h');
+</script>
+</body>
+</html>

@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"/>
+<title>GRID360 — PROCESSING</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@300;400;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --ink:#050508;
+  --c1:#0C0E17;
+  --c2:#111421;
+  --c3:#171B2C;
+  --c4:#1E2338;
+  --wire:rgba(255,255,255,0.055);
+  --wire2:rgba(255,255,255,0.10);
+  --wire3:rgba(255,255,255,0.18);
+  --hi:#07FE89;
+  --hi2:rgba(7,254,137,0.10);
+  --hi3:rgba(7,254,137,0.05);
+  --hi-glow:rgba(7,254,137,0.35);
+  --red:#FF3B3B;
+  --dim:rgba(255,255,255,0.22);
+  --mid:rgba(255,255,255,0.50);
+  --txt:rgba(255,255,255,0.88);
+  --mono:'Space Mono',monospace;
+  --cond:'Barlow Condensed',sans-serif;
+  --ease:cubic-bezier(0.22,1,0.36,1);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--ink);overflow:hidden}
+body{font-family:var(--mono);color:var(--txt);-webkit-font-smoothing:antialiased}
+
+/* scanlines */
+body::before{
+  content:'';position:fixed;inset:0;z-index:9999;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.028) 2px,rgba(0,0,0,0.028) 4px);
+}
+/* vignette */
+body::after{
+  content:'';position:fixed;inset:0;z-index:9998;pointer-events:none;
+  background:radial-gradient(ellipse 100% 100% at 50% 50%,transparent 40%,rgba(0,0,0,0.7) 100%);
+}
+
+#root{
+  position:relative;z-index:10;
+  height:100dvh;max-width:430px;margin:0 auto;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+
+/* grid bg */
+#root::before{
+  content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(var(--wire) 1px,transparent 1px),
+    linear-gradient(90deg,var(--wire) 1px,transparent 1px);
+  background-size:40px 40px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 45%,rgba(0,0,0,0.45) 0%,transparent 70%);
+}
+
+/* corner TL */
+#root::after{
+  content:'';position:absolute;top:0;left:0;width:52px;height:52px;
+  z-index:2;pointer-events:none;
+  border-top:1px solid var(--hi);border-left:1px solid var(--hi);opacity:0.3;
+}
+/* corner BR */
+.corner-br{
+  position:absolute;bottom:0;right:0;width:52px;height:52px;
+  z-index:2;pointer-events:none;
+  border-bottom:1px solid var(--hi);border-right:1px solid var(--hi);opacity:0.3;
+}
+/* corner TR */
+.corner-tr{
+  position:absolute;top:0;right:0;width:52px;height:52px;
+  z-index:2;pointer-events:none;
+  border-top:1px solid var(--wire2);border-right:1px solid var(--wire2);opacity:0.6;
+}
+/* corner BL */
+.corner-bl{
+  position:absolute;bottom:0;left:0;width:52px;height:52px;
+  z-index:2;pointer-events:none;
+  border-bottom:1px solid var(--wire2);border-left:1px solid var(--wire2);opacity:0.6;
+}
+
+/* ══ STATUS BAR ════════════════════════ */
+.sb{
+  flex-shrink:0;position:relative;z-index:20;
+  padding:max(env(safe-area-inset-top,0px),16px) 20px 0;
+}
+.sb-inner{
+  display:flex;align-items:center;justify-content:space-between;
+  padding-bottom:10px;border-bottom:1px solid var(--wire);
+}
+.sb-logo{
+  font-family:var(--cond);font-size:11px;font-weight:700;
+  letter-spacing:.22em;text-transform:uppercase;color:var(--dim);
+}
+.sb-logo b{color:var(--hi);}
+.sb-status{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);}
+.sb-live{display:flex;align-items:center;gap:5px;font-size:9px;letter-spacing:.1em;color:var(--dim);}
+.live-dot{
+  width:5px;height:5px;border-radius:50%;background:var(--hi);
+  box-shadow:0 0 6px var(--hi);
+  animation:blink 1.6s ease-in-out infinite;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.12}}
+
+/* ══ MAIN BODY ════════════════════════ */
+.main{
+  flex:1;position:relative;z-index:10;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:0 24px 0;
+  gap:0;
+}
+
+/* ══ RING SYSTEM ══════════════════════ */
+.ring-wrap{
+  position:relative;width:220px;height:220px;
+  margin-bottom:32px;flex-shrink:0;
+  animation:ringEntry .9s var(--ease) both;
+}
+@keyframes ringEntry{
+  from{opacity:0;transform:scale(.6) rotate(-15deg)}
+  to{opacity:1;transform:scale(1) rotate(0)}
+}
+
+.ring-wrap svg{position:absolute;inset:0;}
+
+/* outer orbit dashes */
+.ro{fill:none;stroke:rgba(7,254,137,0.08);stroke-width:.5;stroke-dasharray:2 7;}
+/* orbit spin */
+.ro-spin{
+  fill:none;stroke:rgba(7,254,137,0.12);stroke-width:.5;stroke-dasharray:2 7;
+  transform-origin:110px 110px;
+  animation:orbitSpin 12s linear infinite reverse;
+}
+@keyframes orbitSpin{to{transform:rotate(360deg)}}
+
+/* structural rings */
+.rm{fill:none;stroke:var(--c4);stroke-width:.75;}
+.ri{fill:none;stroke:var(--c3);stroke-width:.5;stroke-dasharray:1 3;}
+
+/* radar sweep */
+.radar-sweep{
+  position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 85%,rgba(7,254,137,0.06) 95%,transparent 100%);
+  animation:radarSpin 2.4s linear infinite;
+}
+@keyframes radarSpin{to{transform:rotate(360deg)}}
+
+/* progress arc */
+.rp{
+  fill:none;stroke:var(--hi);stroke-width:3;stroke-linecap:square;
+  stroke-dasharray:628;stroke-dashoffset:628;
+  filter:drop-shadow(0 0 5px rgba(7,254,137,0.7)) drop-shadow(0 0 18px rgba(7,254,137,0.3));
+  transition:stroke-dashoffset .12s linear;
+}
+
+/* tick marks */
+.ticks-g{stroke:var(--wire2);stroke-width:1;stroke-linecap:square;}
+.ticks-hi{stroke:rgba(7,254,137,0.4);stroke-width:1.5;stroke-linecap:square;}
+
+/* center */
+.ring-center{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.ring-pct{
+  font-family:var(--cond);font-size:58px;font-weight:900;
+  line-height:.95;color:var(--hi);letter-spacing:-.025em;
+  text-shadow:0 0 30px rgba(7,254,137,0.4);
+  transition:opacity .1s;
+}
+.ring-sym{font-size:22px;font-weight:700;color:var(--dim);}
+.ring-sub{
+  font-size:8px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--dim);margin-top:4px;
+}
+
+/* scanning dot at arc head — positioned by JS */
+.arc-head{
+  position:absolute;width:6px;height:6px;
+  background:var(--hi);
+  box-shadow:0 0 8px var(--hi),0 0 20px rgba(7,254,137,0.5);
+  border-radius:0;
+  transform:translate(-50%,-50%);
+  transition:left .12s linear,top .12s linear;
+}
+
+/* cardinal labels */
+.ring-n{position:absolute;top:4px;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:.12em;color:var(--dim);}
+.ring-s{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:.12em;color:var(--dim);}
+.ring-e{position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:8px;letter-spacing:.12em;color:var(--dim);}
+.ring-w{position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:8px;letter-spacing:.12em;color:var(--dim);}
+
+/* ══ PHASE LABEL ══════════════════════ */
+.phase-row{
+  display:flex;align-items:center;gap:10px;
+  margin-bottom:20px;
+  animation:fadeUp .5s var(--ease) .4s both;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.phase-tag{
+  font-size:8px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--hi);border:1px solid rgba(7,254,137,0.3);
+  padding:3px 8px;white-space:nowrap;
+}
+.phase-name{
+  font-family:var(--cond);font-size:17px;font-weight:800;
+  letter-spacing:.04em;text-transform:uppercase;
+  color:var(--txt);transition:opacity .3s;
+}
+
+/* ══ PROGRESS BAR ═════════════════════ */
+.bar-wrap{
+  width:100%;margin-bottom:6px;
+  animation:fadeUp .5s var(--ease) .5s both;
+}
+.bar-track{
+  height:2px;background:var(--c4);position:relative;overflow:visible;
+}
+.bar-fill{
+  height:100%;background:var(--hi);
+  box-shadow:0 0 8px rgba(7,254,137,0.5);
+  transition:width .12s linear;
+  position:relative;
+}
+/* moving head dot on bar */
+.bar-fill::after{
+  content:'';position:absolute;right:-3px;top:50%;
+  width:6px;height:6px;background:var(--hi);
+  transform:translateY(-50%);
+  box-shadow:0 0 10px var(--hi);
+}
+
+.bar-nums{
+  display:flex;justify-content:space-between;margin-top:5px;
+}
+.bar-nums span{font-size:9px;letter-spacing:.1em;color:var(--dim);}
+
+/* ══ PROCESS LOG ══════════════════════ */
+.log-block{
+  width:100%;
+  display:flex;flex-direction:column;gap:0;
+  border:1px solid var(--wire);
+  overflow:hidden;
+  margin-top:20px;
+  animation:fadeUp .5s var(--ease) .6s both;
+}
+.log-head{
+  background:var(--c2);padding:7px 12px;
+  display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid var(--wire);
+}
+.log-head-tag{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--hi);}
+.log-head-line{flex:1;height:1px;background:var(--wire);}
+
+.log-item{
+  display:flex;align-items:center;gap:0;
+  border-bottom:1px solid var(--wire);
+  overflow:hidden;position:relative;
+  opacity:.3;
+  transition:opacity .4s var(--ease),border-left-color .3s;
+  border-left:2px solid transparent;
+}
+.log-item:last-child{border-bottom:none;}
+.log-item.active{opacity:1;border-left-color:var(--hi);}
+.log-item.done{opacity:.55;border-left-color:rgba(7,254,137,0.3);}
+
+/* scan flash on activate */
+.log-item.active::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,var(--hi2),transparent);
+  animation:logScan .5s ease-out forwards;
+}
+@keyframes logScan{from{opacity:1;transform:translateX(-100%)}to{opacity:0;transform:translateX(100%)}}
+
+.log-idx{
+  width:36px;padding:12px 0;
+  text-align:center;border-right:1px solid var(--wire);
+  font-size:9px;font-weight:700;letter-spacing:.06em;
+  color:var(--dim);flex-shrink:0;
+  transition:color .3s;
+}
+.log-item.active .log-idx,.log-item.done .log-idx{color:var(--hi);}
+
+.log-txt{
+  flex:1;padding:12px 12px;
+  font-size:10px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--dim);transition:color .3s;
+}
+.log-item.active .log-txt{color:var(--mid);}
+.log-item.done .log-txt{color:var(--dim);}
+
+.log-status{
+  padding:0 12px;
+  font-size:9px;font-weight:700;letter-spacing:.1em;
+  color:var(--dim);flex-shrink:0;white-space:nowrap;
+  transition:color .3s;
+}
+.log-item.active .log-status{color:var(--hi);}
+.log-item.done .log-status{color:rgba(7,254,137,.4);}
+
+/* ══ FORMULA NOTE ═════════════════════ */
+.formula-note{
+  margin-top:16px;
+  font-size:9px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);opacity:.5;
+  animation:fadeUp .5s var(--ease) .7s both;
+}
+
+/* ══ FOOTER ═══════════════════════════ */
+.footer-sb{
+  flex-shrink:0;position:relative;z-index:20;
+  padding:10px 20px max(env(safe-area-inset-bottom,16px),16px);
+  border-top:1px solid var(--wire);
+}
+.footer-row{display:flex;align-items:center;justify-content:space-between;}
+.footer-id{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);opacity:.5;}
+.footer-time{font-size:8px;letter-spacing:.1em;color:var(--dim);opacity:.5;}
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="corner-br"></div>
+  <div class="corner-tr"></div>
+  <div class="corner-bl"></div>
+
+  <!-- STATUS BAR -->
+  <div class="sb">
+    <div class="sb-inner">
+      <span class="sb-logo"><b>GRID</b>360</span>
+      <span class="sb-status">ATHLETE ASSESSMENT v2.4</span>
+      <span class="sb-live"><span class="live-dot"></span>PROCESSING</span>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- RING -->
+    <div class="ring-wrap" id="ringWrap">
+      <!-- radar sweep layer -->
+      <div class="radar-sweep"></div>
+
+      <svg width="220" height="220" viewBox="0 0 220 220">
+        <!-- outer orbit -->
+        <circle class="ro" cx="110" cy="110" r="105"/>
+        <circle class="ro-spin" cx="110" cy="110" r="105"/>
+        <!-- structural -->
+        <circle class="rm" cx="110" cy="110" r="94"/>
+        <circle class="ri" cx="110" cy="110" r="80"/>
+        <circle class="ri" cx="110" cy="110" r="65"/>
+
+        <!-- 36 tick marks around r=94 -->
+        <g id="ticks"></g>
+
+        <!-- progress arc r=94 circumference=590.6 -->
+        <circle class="rp" id="rp" cx="110" cy="110" r="94"
+          transform="rotate(-90 110 110)"/>
+      </svg>
+
+      <!-- cardinal labels -->
+      <span class="ring-n">N</span>
+      <span class="ring-s">S</span>
+      <span class="ring-e">E</span>
+      <span class="ring-w">W</span>
+
+      <!-- arc head dot -->
+      <div class="arc-head" id="arcHead"></div>
+
+      <!-- center -->
+      <div class="ring-center">
+        <div>
+          <span class="ring-pct" id="pct">0</span><span class="ring-sym">%</span>
+        </div>
+        <div class="ring-sub" id="ringSub">CALIBRATING</div>
+      </div>
+    </div>
+
+    <!-- PHASE -->
+    <div class="phase-row">
+      <span class="phase-tag">PHASE <span id="phaseNum">01</span>/04</span>
+      <span class="phase-name" id="phaseName">Metabolic baseline</span>
+    </div>
+
+    <!-- BAR -->
+    <div class="bar-wrap">
+      <div class="bar-track">
+        <div class="bar-fill" id="barFill" style="width:0%"></div>
+      </div>
+      <div class="bar-nums">
+        <span>PROGRESS</span>
+        <span id="barPct">0%</span>
+      </div>
+    </div>
+
+    <!-- LOG -->
+    <div class="log-block">
+      <div class="log-head">
+        <span class="log-head-tag">System log</span>
+        <div class="log-head-line"></div>
+      </div>
+      <div class="log-item" id="l0">
+        <div class="log-idx">01</div>
+        <div class="log-txt">Analyzing your profile</div>
+        <div class="log-status" id="ls0">QUEUE</div>
+      </div>
+      <div class="log-item" id="l1">
+        <div class="log-idx">02</div>
+        <div class="log-txt">Calculating basal metabolism</div>
+        <div class="log-status" id="ls1">QUEUE</div>
+      </div>
+      <div class="log-item" id="l2">
+        <div class="log-idx">03</div>
+        <div class="log-txt">Setting your weight goal</div>
+        <div class="log-status" id="ls2">QUEUE</div>
+      </div>
+      <div class="log-item" id="l3">
+        <div class="log-idx">04</div>
+        <div class="log-txt">Building your workout plan</div>
+        <div class="log-status" id="ls3">QUEUE</div>
+      </div>
+      <div class="log-item" id="l4">
+        <div class="log-idx">05</div>
+        <div class="log-txt">Generating personalized diet</div>
+        <div class="log-status" id="ls4">QUEUE</div>
+      </div>
+    </div>
+
+    <p class="formula-note">Based on Harris-Benedict formula</p>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer-sb">
+    <div class="footer-row">
+      <span class="footer-id">SESSION #<span id="sessId">--------</span></span>
+      <span class="footer-time" id="footerTime">00:00</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ── TICKS ───────────────────────────── */
+(function(){
+  const g=document.getElementById('ticks');
+  const cx=110,cy=110,r=94;
+  for(let i=0;i<72;i++){
+    const a=(i/72)*360;
+    const rad=a*Math.PI/180;
+    const isMaj=i%6===0;
+    const len=isMaj?10:5;
+    const x1=cx+(r-len)*Math.cos(rad),y1=cy+(r-len)*Math.sin(rad);
+    const x2=cx+r*Math.cos(rad),y2=cy+r*Math.sin(rad);
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1.toFixed(2));line.setAttribute('y1',y1.toFixed(2));
+    line.setAttribute('x2',x2.toFixed(2));line.setAttribute('y2',y2.toFixed(2));
+    line.setAttribute('stroke',isMaj?'rgba(7,254,137,0.35)':'rgba(255,255,255,0.08)');
+    line.setAttribute('stroke-width',isMaj?'1.5':'0.75');
+    line.setAttribute('stroke-linecap','square');
+    g.appendChild(line);
+  }
+})();
+
+/* ── SESSION ID ──────────────────────── */
+document.getElementById('sessId').textContent=
+  Math.random().toString(36).slice(2,10).toUpperCase();
+
+/* ── TIMER ───────────────────────────── */
+let elapsed=0;
+setInterval(()=>{
+  elapsed++;
+  const m=String(Math.floor(elapsed/60)).padStart(2,'0');
+  const s=String(elapsed%60).padStart(2,'0');
+  document.getElementById('footerTime').textContent=m+':'+s;
+},1000);
+
+/* ── AUDIO ───────────────────────────── */
+const AC=new(window.AudioContext||window.webkitAudioContext)();
+const resume=()=>AC.state==='suspended'&&AC.resume();
+document.addEventListener('touchstart',resume,{once:true,passive:true});
+document.addEventListener('click',resume,{once:true});
+function tone(f,t,d,v=.04){
+  try{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.connect(g);g.connect(AC.destination);
+    o.type=t;o.frequency.value=f;
+    const n=AC.currentTime;
+    g.gain.setValueAtTime(0,n);
+    g.gain.linearRampToValueAtTime(v,n+.006);
+    g.gain.exponentialRampToValueAtTime(.0001,n+d);
+    o.start();o.stop(n+d);
+  }catch(e){}
+}
+
+/* ── ARC + DOT ───────────────────────── */
+const CIRC=2*Math.PI*94;
+const arc=document.getElementById('rp');
+const arcHead=document.getElementById('arcHead');
+const CX=110,CY=110,R=94;
+
+function setArc(pct){
+  const offset=CIRC-(pct/100)*CIRC;
+  arc.style.strokeDashoffset=offset;
+  // head dot position (arc starts at top = -90deg)
+  const angle=((pct/100)*360-90)*Math.PI/180;
+  const hx=CX+R*Math.cos(angle);
+  const hy=CY+R*Math.sin(angle);
+  // convert SVG coords to element-relative %
+  arcHead.style.left=((hx/220)*100)+'%';
+  arcHead.style.top=((hy/220)*100)+'%';
+}
+
+/* ── PHASES ──────────────────────────── */
+const phases=[
+  {name:'Metabolic baseline',logId:0,from:0,to:22,status:'RUNNING',sub:'ANALYZING'},
+  {name:'Training protocol',logId:1,from:22,to:48,status:'RUNNING',sub:'MATCHING'},
+  {name:'Weight & body targets',logId:2,from:48,to:72,status:'RUNNING',sub:'COMPUTING'},
+  {name:'Nutrition & meal plan',logId:3,from:72,to:92,status:'RUNNING',sub:'GENERATING'},
+  {name:'Diet optimization',logId:4,from:92,to:100,status:'RUNNING',sub:'FINALIZING'},
+];
+
+let currentPct=0;
+let phaseIdx=0;
+let animFrame;
+
+const phaseTiming=[0,1800,3400,5000,6400]; // ms when each phase starts
+const totalDuration=8000; // ms
+const startTime=Date.now();
+
+function tick(){
+  const now=Date.now();
+  const elapsed2=now-startTime;
+  const rawPct=Math.min((elapsed2/totalDuration)*100,100);
+
+  // ease the pct
+  const t=rawPct/100;
+  const easedPct=t<.5?2*t*t:(1-(2*(1-t)*(1-t)))*100;
+  const pct=Math.min(Math.round(easedPct),100);
+
+  // update ring
+  setArc(pct);
+  document.getElementById('pct').textContent=pct;
+  document.getElementById('barFill').style.width=pct+'%';
+  document.getElementById('barPct').textContent=pct+'%';
+
+  // phase progression
+  for(let i=0;i<phaseTiming.length;i++){
+    if(elapsed2>=phaseTiming[i] && i>phaseIdx-1){
+      if(i!==phaseIdx){
+        // close previous
+        if(phaseIdx>0){
+          const prev=phases[phaseIdx-1];
+          const li=document.getElementById('l'+prev.logId);
+          li.classList.remove('active');li.classList.add('done');
+          document.getElementById('ls'+prev.logId).textContent='DONE';
+        }
+        phaseIdx=i+1;
+        const ph=phases[i];
+        // activate current log
+        const li=document.getElementById('l'+ph.logId);
+        li.classList.add('active');
+        document.getElementById('ls'+ph.logId).textContent='RUN';
+        // update phase label
+        document.getElementById('phaseNum').textContent=String(i+1).padStart(2,'0');
+        document.getElementById('phaseName').textContent=ph.name;
+        document.getElementById('ringSub').textContent=ph.sub;
+        tone(440+i*90,'sine',.18,.035);
+      }
+    }
+  }
+
+  if(pct<100){
+    animFrame=requestAnimationFrame(tick);
+  } else {
+    // finish
+    document.getElementById('l'+phases[phases.length-1].logId).classList.remove('active');
+    document.getElementById('l'+phases[phases.length-1].logId).classList.add('done');
+    document.getElementById('ls'+phases[phases.length-1].logId).textContent='DONE';
+    document.getElementById('ringSub').textContent='COMPLETE';
+    document.getElementById('phaseName').textContent='Protocol ready';
+    // win sound
+    [523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,'sine',.3,.06),i*90));
+    setTimeout(()=>window.location.href='result.html',1200);
+  }
+}
+
+// start after short delay
+setTimeout(()=>requestAnimationFrame(tick),600);
+</script>
+</body>
+</html>
